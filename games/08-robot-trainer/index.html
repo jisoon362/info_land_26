@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../theme.js"></script>
+<script src="../../classcode.js"></script>
+<script>document.write('<script src="../../config.js?t='+Date.now()+'"><\/script>')</script>
+<title>로봇 훈련소</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--line:#e2e5ea;--ink:#0f172a;--dim:#64748b;--cell:#f3f5f8;
+  --me:#2563eb;--rb:#e11d48;--ok:#16a34a;--bad:#dc2626;--gold:#d4a017;--note:#fffbea;--soft:#eff4ff;--rbbg:#fff1f3;
+  --a:#16a34a;--abg:#e8f7ee;--b:#7c3aed;--bbg:#f1ebff;
+  --font-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#121815;--line:#2b3831;--ink:#eef3ef;--dim:#9aaba1;--cell:#1c2520;
+  --me:#6ea0ff;--rb:#fb7185;--ok:#4ade80;--bad:#f87171;--gold:#f5c542;--note:#2b2817;--soft:#1c2b45;--rbbg:#3a1d26;
+  --a:#4ade80;--abg:#173a26;--b:#b69cff;--bbg:#2a2144;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 20px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;font-weight:700;margin:0}
+.btn{padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);white-space:nowrap;font-weight:500;text-decoration:none;color:var(--ink)}
+.btn.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.big{padding:13px 22px;font-size:18px}
+.btn:disabled{opacity:.45;cursor:default}
+.back{border-radius:999px;padding:6px 14px;font-size:14px}
+main{padding:18px 20px 40px;display:flex;flex-direction:column;align-items:center}
+.screen{width:100%;max-width:880px;display:flex;flex-direction:column;gap:14px;align-items:center}
+h2{font-size:clamp(22px,3.4vw,28px);font-weight:800;margin:0;text-align:center;text-wrap:balance}
+p{margin:0}
+.dim{color:var(--dim);font-size:15px;text-align:center;text-wrap:balance}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.hero{font-size:clamp(54px,12vw,86px);line-height:1;letter-spacing:6px}
+
+/* 단계 고르기 */
+.stages{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.stg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 10px;border-radius:16px;border:3px solid var(--line);background:var(--bg);text-align:center}
+.stg:hover:not(:disabled){border-color:var(--c)}
+.stg:disabled{opacity:.55;cursor:default}
+.stg .emo{font-size:46px;line-height:1.1}
+.stg>div{display:flex;flex-direction:column;gap:3px;align-items:center}
+.stg em{font-style:normal;font-size:13px;font-weight:700;color:var(--c)}
+.stg b{font-size:18px;font-weight:800}
+.stg small{font-size:13px;color:var(--dim)}
+.stg .st{font-size:13px;font-weight:700;color:var(--ok)}
+
+/* 훈련 화면 */
+.stagebar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;border-radius:12px;background:var(--cell);font-weight:700}
+.goal{font-size:16px;font-weight:800;padding:3px 12px;border-radius:999px;background:var(--note);border:2px solid var(--gold)}
+.robotbox{width:100%;display:flex;align-items:center;gap:10px}
+.robot{width:96px;height:96px;flex:none;--rc:#e11d48}
+.robot svg{width:100%;height:100%;overflow:visible}
+.robot .face-g>g{display:none}
+.robot[data-m="idle"] .m-idle,.robot[data-m="think"] .m-think,.robot[data-m="win"] .m-win,.robot[data-m="lose"] .m-lose,.robot[data-m="draw"] .m-draw{display:block}
+.robot[data-m="idle"] svg{animation:bob 2.4s ease-in-out infinite}
+.robot[data-m="think"] svg{animation:bob 1s ease-in-out infinite}
+.robot[data-m="win"] svg{animation:hop .6s ease-out 2}
+.robot[data-m="lose"] svg{animation:wob .5s ease-in-out 2}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes hop{40%{transform:translateY(-14px) scale(1.06)}}
+@keyframes wob{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@media (prefers-reduced-motion:reduce){.robot svg{animation:none!important}}
+.bubble{position:relative;flex:1;border:2px solid var(--rb);border-radius:14px;background:var(--rbbg);padding:9px 14px;font-size:16px;font-weight:700;min-height:52px;display:flex;align-items:center}
+.bubble:before{content:"";position:absolute;left:-9px;top:50%;margin-top:-8px;border:8px solid transparent;border-right-color:var(--rb);border-left:0}
+.meter{width:100%;display:flex;align-items:center;gap:10px;font-weight:800}
+.meter .bar{flex:1;display:flex;gap:4px}
+.meter .bar i{flex:1;height:14px;border-radius:99px;background:var(--line)}
+.meter .bar i.on{background:var(--me)}
+
+.mem{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{border:3px dashed var(--line);border-radius:16px;padding:10px;min-height:110px;display:flex;flex-direction:column;gap:6px}
+.box.a{border-color:var(--a);background:var(--abg)}.box.b{border-color:var(--b);background:var(--bbg)}
+.box h3{margin:0;font-size:16px;font-weight:800}
+.box.a h3{color:var(--a)}.box.b h3{color:var(--b)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:52px}
+.chip{font-size:34px;line-height:1;padding:4px 8px;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+.chip:hover{border-color:var(--bad)}
+.none{font-size:13px;color:var(--dim)}
+.pool{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px}
+.cd{aspect-ratio:1;border-radius:16px;border:3px solid var(--line);background:var(--bg);font-size:clamp(38px,8vw,52px);line-height:1}
+.cd:hover{border-color:var(--me)}
+.cd.sel{border-color:var(--me);background:var(--soft);box-shadow:0 0 0 4px var(--soft)}
+.cd.used{opacity:.25;cursor:default}
+.labels{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lab{padding:14px 10px;border-radius:14px;border:3px solid var(--line);font-size:19px;font-weight:800;background:var(--bg)}
+.lab.a{border-color:var(--a);color:var(--a)}.lab.b{border-color:var(--b);color:var(--b)}
+.lab:disabled{opacity:.4;cursor:default}
+.lab:hover:not(:disabled){filter:brightness(.97);transform:translateY(-1px)}
+
+/* 시험 */
+.dots{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.dots i{width:16px;height:16px;border-radius:50%;background:var(--line)}
+.dots i.ok{background:var(--ok)}.dots i.no{background:var(--bad)}.dots i.cur{outline:3px solid var(--me)}
+.testcard{font-size:clamp(90px,24vw,150px);line-height:1;width:min(60vw,220px);aspect-ratio:1;display:grid;place-items:center;border-radius:28px;border:4px solid var(--line);background:var(--bg)}
+.testcard.ok{border-color:var(--ok)}.testcard.no{border-color:var(--bad)}
+.verd{font-size:clamp(22px,4vw,28px);font-weight:800;min-height:1.5em;text-align:center}
+.verd.ok{color:var(--ok)}.verd.no{color:var(--bad)}
+.conf{width:min(100%,360px);display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.conf .bar{flex:1;height:14px;border-radius:99px;background:var(--cell);border:1px solid var(--line);overflow:hidden}
+.conf .bar i{display:block;height:100%;background:var(--rb);width:0;transition:width .4s}
+
+/* 결과 */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.5);display:grid;place-items:center;padding:16px;z-index:10;overflow:auto}
+.result{width:min(100%,560px);background:var(--bg);border-radius:18px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;box-shadow:0 20px 50px rgba(15,23,42,.3)}
+.result .robot{width:110px;height:110px}
+.score{font-size:46px;font-weight:800;line-height:1}
+.score small{font-size:20px;color:var(--dim)}
+.facts{width:100%;margin:0;padding:12px 16px 12px 32px;border-radius:12px;background:var(--note);font-size:15px;text-align:left}
+.facts li{margin:3px 0}
+.hist{width:100%;font-size:14px;color:var(--dim)}
+@media (max-width:520px){.robot{width:72px;height:72px}.mem{gap:8px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="btn back" href="../../">← 홈으로</a>
+  <h1>로봇 훈련소</h1>
+  <button class="btn" data-theme-toggle style="padding:6px 12px;font-size:14px"></button>
+</header>
+
+<main>
+  <!-- 단계 고르기 -->
+  <section class="screen" id="s-intro">
+    <div class="hero" aria-hidden="true">🤖📚</div>
+    <h2>로봇을 가르쳐서 시험을 통과시키자!</h2>
+    <p class="dim">로봇은 네가 <b>이름표를 붙여 준 카드</b>만 보고 배워요. 어떤 카드를 가르치느냐에 따라 로봇의 실력이 달라져요.</p>
+    <div class="stages" id="stages"></div>
+  </section>
+
+  <!-- 훈련 -->
+  <section class="screen" id="s-train" hidden>
+    <div class="stagebar"><span id="sb-name"></span><span class="goal" id="sb-goal"></span></div>
+    <div class="robotbox"><div class="robot" id="robot" data-m="idle"></div><div class="bubble" id="bub"></div></div>
+    <div class="meter"><span id="mt-txt"></span><span class="bar" id="mt-bar"></span></div>
+    <div class="mem">
+      <div class="box a"><h3 id="ba-t"></h3><div class="chips" id="ba"></div></div>
+      <div class="box b"><h3 id="bb-t"></h3><div class="chips" id="bb"></div></div>
+    </div>
+    <p class="dim" id="hint">① 카드를 고르고 ② 이름표를 붙여 주세요. 상자 속 카드를 누르면 다시 뺄 수 있어요.</p>
+    <div class="pool" id="pool"></div>
+    <div class="labels">
+      <button class="lab a" id="la" disabled></button>
+      <button class="lab b" id="lb" disabled></button>
+    </div>
+    <div class="row">
+      <button class="btn main big" id="go" disabled>🎓 시험 보기</button>
+      <button class="btn" id="menu">단계 선택으로</button>
+    </div>
+  </section>
+
+  <!-- 시험 -->
+  <section class="screen" id="s-test" hidden>
+    <div class="stagebar"><span id="tt-name"></span><span class="goal" id="tt-goal"></span></div>
+    <div class="dots" id="tdots" aria-hidden="true"></div>
+    <div class="testcard" id="tcard">❔</div>
+    <div class="robotbox"><div class="robot" id="trobot" data-m="idle"></div><div class="bubble" id="tbub"></div></div>
+    <div class="conf"><span>자신감</span><span class="bar"><i id="tconf"></i></span><b id="tpct">0%</b></div>
+    <p class="verd" id="tverd"></p>
+  </section>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="result" role="dialog" aria-modal="true" aria-labelledby="ov-title">
+    <div class="robot" id="ov-robot" data-m="idle"></div>
+    <h2 id="ov-title"></h2>
+    <p class="score" id="ov-score"></p>
+    <p class="dim" id="ov-sub"></p>
+    <ul class="facts" id="ov-facts"></ul>
+    <p class="hist" id="ov-hist"></p>
+    <div class="row">
+      <button class="btn main big" id="ov-next" hidden>다음 단계 ▶</button>
+      <button class="btn big" id="ov-more">더 가르치고 다시 시험</button>
+      <button class="btn big" id="ov-redo">처음부터 가르치기</button>
+      <button class="btn big" id="ov-menu">단계 선택</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+
+/* ---------- 카드 데이터 ----------
+   각 카드는 눈에 보이지 않는 특징 숫자(0~1)를 갖는다.
+   로봇은 이 숫자를 직접 알지 못하고, '훈련 카드와 얼마나 닮았는가'로만 판단한다. */
+var FV={ // 빨강, 초록, 노랑, 갈색, 동그람, 단맛
+ "🍎":[1,0,0,0,1,.8],"🍌":[0,0,1,0,0,.9],"🍇":[.5,0,0,0,.9,.9],"🍓":[1,0,0,0,.6,.9],"🍉":[.7,1,0,0,1,.8],"🍊":[.5,0,.8,0,1,.8],"🍑":[.7,0,.5,0,1,.8],"🍒":[1,0,0,0,1,.7],"🍍":[0,.4,.9,.4,.7,.8],"🥝":[0,.5,0,.8,1,.7],"🍋":[0,0,1,0,.8,.3],"🍐":[0,.8,.3,0,.6,.7],"🍏":[0,1,0,0,1,.8],"🍈":[0,.7,.3,0,1,.8],
+ "🥕":[.5,0,.8,0,0,.2],"🥦":[0,1,0,0,.5,0],"🌽":[0,0,1,0,0,.3],"🥬":[0,1,0,0,.5,0],"🥔":[0,0,0,1,.9,0],"🧅":[.3,0,.3,.4,1,.1],"🧄":[0,0,0,.2,.8,0],"🍄":[0,0,0,.5,.5,.1],"🍠":[.5,0,0,.6,.4,.5],"🥒":[0,1,0,0,0,0],
+ // 귀 뾰족, 주둥이 김, 몸집 큼, 털 복실
+ "🐱":[.9,.1,.2,.4],"😺":[.9,.1,.2,.4],"🐈":[.9,.2,.3,.3],"🐈‍⬛":[.9,.15,.3,.3],"🐯":[.6,.3,.9,.5],"🦁":[.6,.3,1,1],"😸":[.9,.1,.2,.5],"😼":[.9,.1,.2,.4],"🐅":[.6,.3,.9,.4],"🐆":[.6,.3,.8,.3],
+ "🐶":[.3,.4,.3,.4],"🐕":[.4,.6,.5,.3],"🐩":[.2,.5,.4,1],"🦮":[.2,.6,.6,.4],"🐕‍🦺":[.5,.6,.5,.3],"🐺":[.55,.8,.7,.8]
+};
+function C(t,l){return t.split(" ").map(function(e){return [e,l]})}
+var FR="과일",VG="채소",CT="고양이과",DG="개과";
+var STAGES=[
+  {n:1,name:"과일 vs 채소",emo:"🍎🥦",desc:"카드를 마음껏 가르쳐 보세요.",max:14,pass:8,c:"#16a34a",A:FR,B:VG,
+   pool:C("🍎 🍌 🍇 🍓 🍊 🍍 🍐 🥝",FR).concat(C("🥦 🥕 🥬 🥔 🧅 🌽",VG)),
+   test:C("🍏 🍉 🍒 🍑 🍋 🍈",FR).concat(C("🍠 🍄 🧄 🥒",VG))},
+  {n:2,name:"카드 5장만!",emo:"🍌🥕",desc:"같은 과제, 가르칠 카드는 5장뿐!",max:5,pass:9,c:"#f59e0b",A:FR,B:VG,
+   pool:C("🍎 🍌 🍇 🍓 🍊 🍍 🍐 🥝",FR).concat(C("🥦 🥕 🥬 🥔 🧅 🌽",VG)),
+   test:C("🍏 🍉 🍒 🍑 🍋 🍈",FR).concat(C("🍠 🍄 🧄 🥒",VG))},
+  {n:3,name:"고양이과 vs 개과",emo:"🐯🐺",desc:"카드 4장으로 호랑이와 늑대까지 구분해요.",max:4,pass:5,c:"#e11d48",A:CT,B:DG,
+   pool:C("🐱 😺 🐈 🐈‍⬛ 🐯 🦁",CT).concat(C("🐶 🐕 🐩 🦮",DG)),
+   test:C("😸 😼 🐅 🐆",CT).concat(C("🐕‍🦺 🐺",DG))}
+];
+var KEY="mig|g8|cleared";
+function cleared(){try{return +localStorage.getItem(KEY)||0}catch(e){return 0}}
+function saveCleared(n){try{if(n>cleared())localStorage.setItem(KEY,String(n))}catch(e){}}
+
+/* ---------- 로봇 캐릭터 ---------- */
+var ROBOT='<svg viewBox="0 0 120 120" aria-hidden="true"><line x1="60" y1="14" x2="60" y2="28" stroke="currentColor" stroke-width="4"/><circle cx="60" cy="11" r="6" fill="var(--rc)"/><rect x="8" y="52" width="10" height="24" rx="5" fill="var(--rc)"/><rect x="102" y="52" width="10" height="24" rx="5" fill="var(--rc)"/><rect x="18" y="28" width="84" height="72" rx="20" fill="var(--rc)"/><rect x="28" y="40" width="64" height="48" rx="12" fill="#fff"/><g class="face-g" stroke="#0f172a" stroke-width="5" stroke-linecap="round" fill="none"><g class="m-idle"><circle cx="46" cy="61" r="6" fill="#0f172a" stroke="none"/><circle cx="74" cy="61" r="6" fill="#0f172a" stroke="none"/><path d="M47 76 Q60 85 73 76"/></g><g class="m-think"><circle cx="50" cy="56" r="6" fill="#0f172a" stroke="none"/><circle cx="78" cy="56" r="6" fill="#0f172a" stroke="none"/><path d="M50 77 H72"/></g><g class="m-win"><path d="M38 64 Q46 52 54 64"/><path d="M66 64 Q74 52 82 64"/><path d="M44 74 Q60 94 76 74 Z" fill="#0f172a"/></g><g class="m-lose"><path d="M40 53 L52 65 M52 53 L40 65"/><path d="M68 53 L80 65 M80 53 L68 65"/><path d="M47 82 Q60 72 73 82"/></g><g class="m-draw"><circle cx="46" cy="61" r="6" fill="#0f172a" stroke="none"/><circle cx="74" cy="61" r="6" fill="#0f172a" stroke="none"/><path d="M48 78 H72"/></g></g></svg>';
+function robotIn(node,color,m){node.innerHTML=ROBOT;node.style.setProperty("--rc",color);node.setAttribute("data-m",m||"idle")}
+function mood(id,m){$(id).setAttribute("data-m",m)}
+
+/* ---------- 로봇의 두뇌: 가장 닮은 훈련 카드를 따라간다 ---------- */
+function dist(a,b){var s=0;for(var i=0;i<a.length;i++)s+=(a[i]-b[i])*(a[i]-b[i]);return Math.sqrt(s)}
+function guess(card){
+  var cfg=STAGES[S.stage-1],best={},i;
+  S.train.forEach(function(t){
+    var d=dist(FV[t[0]],FV[card]);
+    if(!best[t[1]]||d<best[t[1]].d)best[t[1]]={d:d,e:t[0]};
+  });
+  var dA=best[cfg.A]?best[cfg.A].d:9,dB=best[cfg.B]?best[cfg.B].d:9;
+  var lab=dA<=dB?cfg.A:cfg.B,near=best[lab].e;
+  var conf=dA+dB===0?.5:Math.max(dA,dB)/(dA+dB);   // 한쪽과 훨씬 더 닮을수록 자신감이 높다
+  return {label:lab,near:near,conf:Math.round(conf*100)};
+}
+
+/* ---------- 진행 ---------- */
+var S={stage:1,train:[],sel:null,tries:[],busy:false};
+function show(id){["s-intro","s-train","s-test"].forEach(function(s){$(s).hidden=s!==id});window.scrollTo(0,0)}
+
+function drawStages(){
+  var box=$("stages"),c=cleared();box.innerHTML="";
+  STAGES.forEach(function(g){
+    var locked=g.n>c+1,b=document.createElement("button");b.className="stg";b.style.setProperty("--c",g.c);b.disabled=locked;
+    b.appendChild(el("div","emo",g.emo));
+    var t=el("div");
+    t.appendChild(el("em","",g.n+"단계"));t.appendChild(el("b","",g.name));t.appendChild(el("small","",g.desc));
+    t.appendChild(el("span","st",locked?"🔒 앞 단계를 먼저 클리어하세요":g.n<=c?"✅ 클리어":"도전!"));
+    b.appendChild(t);b.onclick=function(){startStage(g.n)};
+    box.appendChild(b);
+  });
+}
+function startStage(n){
+  var cfg=STAGES[n-1];
+  S={stage:n,train:[],sel:null,tries:[],busy:false};
+  $("overlay").hidden=true;
+  robotIn($("robot"),cfg.c,"idle");robotIn($("trobot"),cfg.c,"idle");
+  $("sb-name").textContent=n+"단계 · "+cfg.name;
+  $("tt-name").textContent=n+"단계 · "+cfg.name;
+  var goal="🎯 목표: 시험 "+cfg.test.length+"문제 중 "+cfg.pass+"개 이상 맞히기";
+  $("sb-goal").textContent=goal;$("tt-goal").textContent=goal;
+  $("ba-t").textContent=cfg.A+" 상자";$("bb-t").textContent=cfg.B+" 상자";
+  $("la").textContent=cfg.A;$("lb").textContent=cfg.B;
+  drawTrain();show("s-train");
+}
+function drawTrain(){
+  var cfg=STAGES[S.stage-1],used={};
+  S.train.forEach(function(t){used[t[0]]=1});
+  var pool=$("pool");pool.innerHTML="";
+  cfg.pool.forEach(function(c){
+    var b=el("button","cd"+(S.sel===c[0]?" sel":"")+(used[c[0]]?" used":""),c[0]);
+    b.disabled=!!used[c[0]];b.setAttribute("aria-label",c[0]);
+    b.onclick=function(){S.sel=S.sel===c[0]?null:c[0];drawTrain()};
+    pool.appendChild(b);
+  });
+  [["ba",cfg.A],["bb",cfg.B]].forEach(function(p){
+    var box=$(p[0]);box.innerHTML="";var n=0;
+    S.train.forEach(function(t){if(t[1]!==p[1])return;n++;var b=el("button","chip",t[0]);b.title="누르면 빼요";b.onclick=function(){S.train=S.train.filter(function(x){return x[0]!==t[0]});drawTrain();bubble()};box.appendChild(b)});
+    if(!n)box.appendChild(el("span","none","아직 가르친 카드가 없어요"));
+  });
+  var full=S.train.length>=cfg.max;
+  $("la").disabled=$("lb").disabled=!S.sel||full;
+  var haveA=S.train.some(function(t){return t[1]===cfg.A}),haveB=S.train.some(function(t){return t[1]===cfg.B});
+  $("go").disabled=!(haveA&&haveB);
+  $("mt-txt").textContent="가르친 카드 "+S.train.length+" / "+cfg.max;
+  var bar=$("mt-bar");bar.innerHTML="";for(var i=0;i<cfg.max;i++)bar.appendChild(el("i",i<S.train.length?"on":""));
+  if(!$("bub").textContent)bubble();
+}
+function bubble(){
+  var cfg=STAGES[S.stage-1],n=S.train.length,m="idle",t;
+  var haveA=S.train.some(function(x){return x[1]===cfg.A}),haveB=S.train.some(function(x){return x[1]===cfg.B});
+  if(!n)t="나는 아직 아무것도 몰라요. 카드를 가르쳐 주세요!";
+  else if(!(haveA&&haveB))t="한쪽만 배웠어요. 다른 쪽 카드도 가르쳐 주세요!";
+  else if(n>=cfg.max)t="더는 못 배워요! 이제 시험을 볼까요?";
+  else t=n+"장 배웠어요. 더 가르칠까요, 시험을 볼까요?";
+  $("bub").textContent=t;mood("robot",m);
+}
+function label(l){
+  var cfg=STAGES[S.stage-1];
+  if(!S.sel||S.train.length>=cfg.max)return;
+  var card=cfg.pool.filter(function(c){return c[0]===S.sel})[0];
+  S.train.push([S.sel,l]);S.sel=null;
+  mood("robot","win");setTimeout(function(){mood("robot","idle")},700);
+  drawTrain();bubble();
+}
+$("la").onclick=function(){label(STAGES[S.stage-1].A)};
+$("lb").onclick=function(){label(STAGES[S.stage-1].B)};
+
+/* ---------- 시험 ---------- */
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function runTest(){
+  var cfg=STAGES[S.stage-1],items=shuffle(cfg.test),res=[],i=0;
+  S.busy=true;
+  var dots=$("tdots");dots.innerHTML="";items.forEach(function(){dots.appendChild(el("i"))});
+  show("s-test");
+  function next(){
+    if(i>=items.length){return finish(res)}
+    var it=items[i],g=guess(it[0]);
+    var tc=$("tcard");tc.textContent=it[0];tc.className="testcard";
+    $("tverd").textContent="";$("tverd").className="verd";
+    $("tconf").style.width="0%";$("tpct").textContent="0%";
+    dots.children[i].classList.add("cur");
+    mood("trobot","think");$("tbub").textContent="음… 이 카드는 뭘까?";
+    var fast=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(function(){
+      var ok=g.label===it[1];
+      $("tbub").textContent="나는 "+g.near+" 카드와 닮았다고 생각해요. 그래서 "+g.label+"!";
+      $("tconf").style.width=g.conf+"%";$("tpct").textContent=g.conf+"%";
+      setTimeout(function(){
+        tc.className="testcard "+(ok?"ok":"no");
+        $("tverd").className="verd "+(ok?"ok":"no");
+        $("tverd").textContent=ok?"⭕ 정답!":"❌ 틀렸어요! 정답은 "+it[1];
+        mood("trobot",ok?"win":"lose");
+        dots.children[i].classList.remove("cur");dots.children[i].classList.add(ok?"ok":"no");
+        res.push({e:it[0],truth:it[1],guess:g.label,near:g.near,ok:ok});
+        i++;setTimeout(next,fast?400:1300);
+      },fast?100:800);
+    },fast?100:900);
+  }
+  next();
+}
+function finish(res){
+  var cfg=STAGES[S.stage-1],ok=res.filter(function(r){return r.ok}).length,pass=ok>=cfg.pass;
+  S.busy=false;
+  S.tries.push({n:S.train.length,ok:ok});
+  if(pass)saveCleared(S.stage);
+  var last=pass&&S.stage===STAGES.length;
+  robotIn($("ov-robot"),cfg.c,pass?"win":"lose");
+  $("ov-title").textContent=last?"🏆 모든 단계 합격!":pass?"🎉 합격!":"아쉬워요, 불합격!";
+  $("ov-score").innerHTML=ok+"<small> / "+res.length+" 정답</small>";
+  $("ov-sub").textContent=pass?"로봇이 시험을 통과했어요!":"목표는 "+cfg.pass+"개 이상이에요.";
+  var f=$("ov-facts");f.innerHTML="";
+  var wrong=res.filter(function(r){return !r.ok});
+  wrong.forEach(function(r){f.appendChild(el("li","",r.e+" 정답은 "+r.truth+"인데, 로봇은 "+r.near+" 카드와 닮았다며 "+r.guess+"라고 했어요."))});
+  if(!wrong.length)f.appendChild(el("li","","한 문제도 틀리지 않았어요! 😎"));
+  else f.appendChild(el("li","","💡 틀린 카드와 닮은 카드를 훈련에 넣어 보세요."));
+  if(pass&&last)f.appendChild(el("li","","인공지능은 이렇게 사람이 이름표를 붙여 준 데이터로 배워요(지도학습). 데이터가 다양할수록 새로운 것도 잘 맞혀요."));
+  $("ov-hist").textContent="시험 기록: "+S.tries.map(function(t,i){return (i+1)+"차 "+t.ok+"점(카드 "+t.n+"장)"}).join(" → ");
+  $("ov-next").hidden=!(pass&&S.stage<STAGES.length);
+  $("ov-more").hidden=pass||S.train.length>=cfg.max;   // 카드를 다 쓰면 더 가르칠 수 없다
+  $("overlay").hidden=false;
+  (pass&&S.stage<STAGES.length?$("ov-next"):$("ov-redo")).focus();
+}
+$("go").onclick=function(){if(!S.busy)runTest()};
+$("ov-next").onclick=function(){startStage(S.stage+1)};
+$("ov-more").onclick=function(){$("overlay").hidden=true;$("bub").textContent="";drawTrain();bubble();show("s-train")};
+$("ov-redo").onclick=function(){startStage(S.stage)};
+$("ov-menu").onclick=function(){$("overlay").hidden=true;drawStages();show("s-intro")};
+$("menu").onclick=function(){drawStages();show("s-intro")};
+drawStages();
+})();
+</script>
+<script>window.CLASSCODE.mountGate(8);</script>
+</body>
+</html>

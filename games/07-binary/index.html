@@ -119,6 +119,13 @@ p{margin:0}
 .hero b{font-family:"Orbitron",ui-monospace,monospace;font-size:clamp(44px,11vw,64px);font-weight:800;line-height:1.15;color:var(--blue);font-variant-numeric:tabular-nums}
 .mine{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 14px;border-radius:10px;background:var(--cell);font-size:16px}
 .mine span{color:var(--dim);font-weight:600}
+.mybest{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px;border-radius:16px;border:4px solid #f5b301;background:linear-gradient(135deg,#fff7d6,#ffe9a8);color:#5b3b00}
+.mybest span{font-size:18px;font-weight:800}
+.mybest b{font-size:clamp(40px,11vw,56px);line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.mybest em{font-style:normal;font-size:20px;font-weight:900;color:#c2410c}
+.mybest.new{animation:bestpop .7s ease-out;box-shadow:0 0 0 6px rgba(245,179,1,.35)}
+@keyframes bestpop{0%{transform:scale(.8)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.mybest.new{animation:none}}
 .mine b{font-size:22px;font-variant-numeric:tabular-nums}
 .concept{line-height:2}
 .pick{white-space:nowrap;color:var(--dim)}
@@ -182,7 +189,7 @@ p{margin:0}
   <div class="result" role="dialog" aria-modal="true" aria-labelledby="r-title">
     <h2 id="r-title">10문제 완료!</h2>
     <div class="hero"><span id="r-hlabel">걸린 시간</span><b id="r-hero">0.00초</b></div>
-    <div class="mine"><span>나의 신기록</span><b id="r-best"></b></div>
+    <div class="mybest" id="mybest"><span>🏅 나의 신기록</span><b id="r-best"></b><em id="r-new" hidden>🎉 신기록 갱신! 🎉</em></div>
     <div class="mine"><span>잘못 누른 횟수</span><b id="r-wrong"></b></div>
     <p class="rkline" id="r-rank" hidden></p>
     <div class="rkbox" id="rkbox2"></div>
@@ -209,8 +216,9 @@ try{var sv=JSON.parse(localStorage.getItem("mig|g7|set2"))||{};if(sv.mode==="dec
 function saveSet(){try{localStorage.setItem("mig|g7|set2",JSON.stringify({mode:S.mode,limit:S.limit,n:S.n}))}catch(e){}}
 function limLetter(){for(var i=0;i<LIMITS.length;i++)if(LIMITS[i][0]===S.limit)return LIMITS[i][2];return "c"}
 function recEv(n){return S.mode+limLetter()+"-"+(n||S.n)}
-function loadBest(){try{return JSON.parse(localStorage.getItem("mig|g7|b2"))||{}}catch(e){return {}}}
-function saveBest(o){try{localStorage.setItem("mig|g7|b2",JSON.stringify(o))}catch(e){}}
+function bestKey(){return "mig|g7|b3|"+$("nick").value.trim()}   // 닉네임마다 따로 저장
+function loadBest(){try{return JSON.parse(localStorage.getItem(bestKey()))||{}}catch(e){return {}}}
+function saveBest(o){try{localStorage.setItem(bestKey(),JSON.stringify(o))}catch(e){}}
 function getNick(){var v=$("nick").value.trim();if(!NICK_OK.test(v))return "";try{localStorage.setItem("mig|g7|nick",v)}catch(e){}return v}
 function fmtT(ms){return (ms/1000).toFixed(2)+"초"}
 // 기록 점수: 10문제를 다 풀면 걸린 ms, 시간이 끝나면 (못 푼 문제 수)×1000000 + 제한 시간 ms → 작을수록 좋다
@@ -376,7 +384,7 @@ function finish(){
   $("r-title").textContent=S.timeout?"⏰ 시간 끝!":"🎉 10문제 완료!";
   $("r-hlabel").textContent=S.timeout?"푼 문제":"걸린 시간";
   $("r-hero").textContent=S.timeout?S.solved+" / 10":fmtT(ms);
-  $("r-best").textContent=fmtScore(best[ev].t)+(newBest?" (새 기록!)":"");
+  $("r-best").textContent=fmtScore(best[ev].t);$("r-new").hidden=!newBest;$("mybest").classList.toggle("new",!!newBest);
   $("r-wrong").textContent=S.wrong+"번";
   $("r-rank").hidden=true;$("rkbox2").innerHTML="";
   resetConcept();
@@ -422,7 +430,7 @@ $("r-pick").onclick=function(){$("overlay").hidden=true;drawPick();show("s-pick"
 $("p-back").onclick=function(){S.running=false;cancelAnimationFrame(S.raf);drawPick();show("s-pick")};
 try{$("nick").value=localStorage.getItem("mig|g7|nick")||""}catch(e){}
 $("nick").oninput=function(){$("nickerr").textContent="";$("nick").classList.remove("bad")};
-$("nick").onchange=function(){var v=$("nick").value.trim();if(v&&!NICK_OK.test(v)){$("nickerr").textContent="한글·영어·숫자로 1~6글자만 쓸 수 있어요";$("nick").classList.add("bad")}else getNick()};
+$("nick").onchange=function(){var v=$("nick").value.trim();if(v&&!NICK_OK.test(v)){$("nickerr").textContent="한글·영어·숫자로 1~6글자만 쓸 수 있어요";$("nick").classList.add("bad")}else getNick();try{drawPick()}catch(e){}};
 drawPick();
 })();
 </script>

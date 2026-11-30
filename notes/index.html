@@ -6,6 +6,7 @@
 <script src="../theme.js"></script>
 <script>document.write('<script src="../config.js?t='+Date.now()+'"><\/script>')</script>
 <script src="../games.js"></script>
+<script src="../classcode.js"></script>
 <script src="defaults.js"></script>
 <title>선생님 노트</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -60,6 +61,11 @@ textarea{width:100%;min-height:420px;border-radius:12px;border:2px solid var(--b
 .state{font-size:14px;font-weight:600;min-height:1.4em;margin:8px 0 0}
 .state.bad{color:var(--warn)}.state.good{color:var(--ok)}
 .erow{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.lock{max-width:380px;margin:60px auto;padding:0 20px;display:flex;flex-direction:column;gap:12px}
+.lock h2{margin:0;font-size:24px;font-weight:600}
+.lock p{margin:0;color:var(--dim);font-size:14px}
+.lock input{padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:18px;width:100%}
+.lock .err{min-height:22px;color:var(--warn);font-weight:600}
 .pinbox{display:flex;gap:6px;align-items:center}
 .pinbox input{width:120px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
 </style>
@@ -69,9 +75,9 @@ textarea{width:100%;min-height:420px;border-radius:12px;border:2px solid var(--b
   <a class="btn back" href="../">← 홈으로</a>
   <h1>📒 선생님 노트</h1>
   <span class="push"></span>
-  <button class="btn" id="smaller" aria-label="글자 작게">가-</button>
-  <button class="btn" id="bigger" aria-label="글자 크게">가+</button>
-  <form class="pinbox" id="pinform" autocomplete="off">
+  <button class="btn" id="smaller" hidden aria-label="글자 작게">가-</button>
+  <button class="btn" id="bigger" hidden aria-label="글자 크게">가+</button>
+  <form class="pinbox" id="pinform" autocomplete="off" hidden>
     <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="선생님 코드" aria-label="선생님 코드">
     <button class="btn" type="submit">✏️ 편집 켜기</button>
   </form>
@@ -79,7 +85,15 @@ textarea{width:100%;min-height:420px;border-radius:12px;border:2px solid var(--b
   <button class="btn" data-theme-toggle style="padding:6px 12px;font-size:14px"></button>
 </header>
 
-<main>
+<form class="lock" id="lock" autocomplete="off">
+  <h2>선생님 코드</h2>
+  <p>선생님 노트는 선생님만 볼 수 있어요. 선생님 갤러리와 같은 코드를 넣으세요.</p>
+  <input id="lockpin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="선생님 코드">
+  <p class="err" id="lockerr" aria-live="polite"></p>
+  <button class="btn main" type="submit">열기</button>
+</form>
+
+<main id="mainbox" hidden>
   <nav id="nav" aria-label="게임 목록"></nav>
   <section class="note" aria-live="polite">
     <div class="nhead">
@@ -184,6 +198,18 @@ var fs=19;try{fs=+localStorage.getItem("mig|note|fs")||19}catch(e){}
 function setFs(v){fs=Math.max(15,Math.min(34,v));document.documentElement.style.setProperty("--fs",fs+"px");try{localStorage.setItem("mig|note|fs",fs)}catch(e){}}
 $("bigger").onclick=function(){setFs(fs+2)};$("smaller").onclick=function(){setFs(fs-2)};setFs(fs);
 
+/* ---------- 잠금 (선생님 갤러리와 같은 코드) ---------- */
+function openNotes(){
+  $("lock").hidden=true;$("mainbox").hidden=false;
+  ["smaller","bigger","editon","pinform"].forEach(function(id){var e=$(id);if(e&&id!=="editon"&&id!=="pinform")e.hidden=false});
+  pin="1218";$("pinform").hidden=true;$("editon").hidden=false;pick(cur);
+}
+$("lock").onsubmit=function(e){
+  e.preventDefault();
+  if(!window.CLASSCODE.teacherOk($("lockpin").value.trim())){$("lockerr").textContent="선생님 코드가 달라요.";return}
+  try{sessionStorage.setItem("mig|note|ok","1")}catch(x){}
+  openNotes();
+};
 /* ---------- 시작 ---------- */
 var start=+(location.hash.replace("#g",""))||0;
 if(!games.some(function(g){return g.no===start}))start=(games.filter(function(g){return (DEF[g.no]||"").trim()})[0]||games[0]||{}).no;
@@ -191,6 +217,7 @@ pick(start);
 if(URL_)fetch(URL_+"?view=notes&_="+Date.now(),{redirect:"follow"}).then(function(r){return r.json()}).then(function(j){
   if(j.ok&&j.notes){serverOk=true;SERVER={};for(var k in j.notes)SERVER[+k]=j.notes[k];if($("editor").hidden)pick(cur);else drawNav()}
 }).catch(function(){});
+try{if(sessionStorage.getItem("mig|note|ok")==="1")openNotes()}catch(x){}
 })();
 </script>
 </body>

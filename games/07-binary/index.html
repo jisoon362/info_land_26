@@ -122,6 +122,11 @@ p{margin:0}
 .mybest{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px;border-radius:16px;border:4px solid #f5b301;background:linear-gradient(135deg,#fff7d6,#ffe9a8);color:#5b3b00}
 .mybest span{font-size:18px;font-weight:800}
 .mybest b{font-size:clamp(40px,11vw,56px);line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.mybest small,.wbox small{font-size:15px;font-weight:700;color:var(--dim)}
+.mybest small{color:#7a5200}
+.wbox{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:16px;border:3px solid var(--warn);background:var(--cell)}
+.wbox span{font-size:16px;font-weight:800;color:var(--dim)}
+.wbox b{font-size:clamp(32px,9vw,44px);line-height:1.1;font-weight:900;color:var(--warn);font-variant-numeric:tabular-nums}
 .mybest em{font-style:normal;font-size:20px;font-weight:900;color:#c2410c}
 .mybest.new{animation:bestpop .7s ease-out;box-shadow:0 0 0 6px rgba(245,179,1,.35)}
 @keyframes bestpop{0%{transform:scale(.8)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
@@ -189,7 +194,8 @@ p{margin:0}
   <div class="result" role="dialog" aria-modal="true" aria-labelledby="r-title">
     <h2 id="r-title">10문제 완료!</h2>
     <div class="hero"><span id="r-hlabel">걸린 시간</span><b id="r-hero">0.00초</b></div>
-    <div class="mybest" id="mybest"><span>🏅 나의 신기록</span><b id="r-best"></b><em id="r-new" hidden>🎉 신기록 갱신! 🎉</em></div>
+    <div class="mybest" id="mybest"><span>🏅 개인 최고 기록</span><b id="r-best"></b><small id="r-mynick"></small><em id="r-new" hidden>🎉 신기록 갱신! 🎉</em></div>
+    <div class="wbox" id="r-world" hidden><span>🌏 세계 신기록</span><b id="r-wrec"></b><small id="r-wwho"></small></div>
     <div class="mine"><span>잘못 누른 횟수</span><b id="r-wrong"></b></div>
     <p class="rkline" id="r-rank" hidden></p>
     <div class="rkbox" id="rkbox2"></div>
@@ -384,7 +390,7 @@ function finish(){
   $("r-title").textContent=S.timeout?"⏰ 시간 끝!":"🎉 10문제 완료!";
   $("r-hlabel").textContent=S.timeout?"푼 문제":"걸린 시간";
   $("r-hero").textContent=S.timeout?S.solved+" / 10":fmtT(ms);
-  $("r-best").textContent=fmtScore(best[ev].t);$("r-new").hidden=!newBest;$("mybest").classList.toggle("new",!!newBest);
+  $("r-best").textContent=fmtScore(best[ev].t);$("r-mynick").textContent=getNick()||"";$("r-world").hidden=true;$("r-new").hidden=!newBest;$("mybest").classList.toggle("new",!!newBest);
   $("r-wrong").textContent=S.wrong+"번";
   $("r-rank").hidden=true;$("rkbox2").innerHTML="";
   resetConcept();
@@ -395,6 +401,8 @@ function finish(){
     window.RECORDS.submit(GAME_NO,ev,me,sc,S.wrong).then(function(d){
       if(ev!==recEv())return;
       $("rkbox2").innerHTML="";showWR(d);
+      var wt=d.week&&d.week[0];
+      if(wt){$("r-wrec").textContent=fmtScore(wt.t);$("r-wwho").textContent=wt.nick+" · "+title();$("r-world").hidden=false}
       var lines=[];
       if(d.roomRank)lines.push("이번 시간 "+d.roomRank+"위");
       if(d.weekRank)lines.push("세계신기록 "+d.weekRank+"위");   // 이번 주 기록 기준 실시간 순위

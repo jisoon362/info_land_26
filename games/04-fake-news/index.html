@@ -190,9 +190,6 @@ p{margin:6px 0}
         </div>
       </div>
     </div>
-    <div class="q">모둠전으로 하려면 모둠을 추가하세요 <span class="muted">(없으면 혼자 하기)</span></div>
-    <div id="teamList"></div>
-    <button class="ghost" id="addTeam">+ 모둠 추가</button>
     <div style="height:16px"></div>
     <button class="primary" id="startBtn">게임 시작</button>
   </section>
@@ -524,22 +521,6 @@ function makeChips(el,opts,get,set){
     el.appendChild(b);
   });
 }
-
-function renderTeamList(){
-  const box=$("teamList"); box.innerHTML="";
-  cfgTeams.forEach((n,i)=>{
-    const r=document.createElement("div"); r.className="trow";
-    const inp=document.createElement("input");
-    inp.value=n; inp.placeholder="모둠 이름"; inp.maxLength=12;
-    inp.oninput=()=>{cfgTeams[i]=inp.value};
-    const x=document.createElement("button"); x.textContent="✕"; x.setAttribute("aria-label","모둠 삭제");
-    x.onclick=()=>{cfgTeams.splice(i,1);renderTeamList()};
-    r.append(inp,x); box.appendChild(r);
-  });
-  $("addTeam").classList.toggle("hide",cfgTeams.length>=8);
-  $("maker").classList.toggle("hide",cfgTeams.length>0);
-}
-$("addTeam").onclick=()=>{cfgTeams.push((cfgTeams.length+1)+"모둠");renderTeamList()};
 
 function show(id){["start","play","end"].forEach(s=>$(s).classList.toggle("hide",s!==id));window.scrollTo(0,0)}
 

@@ -46,7 +46,9 @@
     var m=String(err&&err.message||err);
     if(m==="old-server")return "신기록판을 쓰려면 선생님이 구글 서버를 최신 버전으로 배포해야 해요.";
     if(m==="nick")return "닉네임이 기록판에 쓸 수 없는 글자예요.";
-    return "신기록판에 연결하지 못했어요.";
+    if(m==="game"||m==="event"||m==="value")return "신기록판을 쓰려면 선생님이 구글 서버(server/Code.gs)를 최신 버전으로 다시 배포해야 해요. ("+m+")";
+    if(m==="no-url")return "신기록판 주소(config.js)가 비어 있어요.";
+    return "신기록판에 연결하지 못했어요. 인터넷 연결이나 구글 서버 배포 설정을 확인해 주세요. ("+m.slice(0,40)+")";
   }
   var css=document.createElement("style");
   css.textContent='.rkbox{display:grid;grid-template-columns:1fr;gap:12px;width:100%}'+

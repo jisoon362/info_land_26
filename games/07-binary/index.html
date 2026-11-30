@@ -107,6 +107,27 @@ p{margin:0}
 .pad button:active{transform:scale(.96)}
 .pad button.fn{font-size:18px;background:var(--bg)}
 .endnote{font-size:17px;font-weight:700;color:var(--warn);margin:0}
+.lbl.center{align-self:center}
+#s-pick .nick{align-self:center;text-align:center;font-size:22px;font-weight:700}
+#s-pick .nickerr{align-self:center}
+.seg button{font-size:19px}
+.seg button small{font-family:"Orbitron",ui-monospace,monospace;font-size:14px;font-weight:600;margin-top:2px}
+.bits sub,.seg sub{font-size:.4em;letter-spacing:0;margin-left:.08em}
+.guide{font-size:clamp(17px,3vw,20px);font-weight:700;color:var(--blue);margin:4px 0 -6px}
+.hero{display:flex;flex-direction:column;align-items:center;background:var(--soft);border-radius:16px;padding:12px}
+.hero span{font-size:15px;font-weight:700;color:var(--dim)}
+.hero b{font-family:"Orbitron",ui-monospace,monospace;font-size:clamp(44px,11vw,64px);font-weight:800;line-height:1.15;color:var(--blue);font-variant-numeric:tabular-nums}
+.mine{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 14px;border-radius:10px;background:var(--cell);font-size:16px}
+.mine span{color:var(--dim);font-weight:600}
+.mine b{font-size:22px;font-variant-numeric:tabular-nums}
+.concept{line-height:2}
+.pick{white-space:nowrap;color:var(--dim)}
+.pick button{font:inherit;font-weight:800;padding:0 8px;margin:0 2px;border-radius:8px;border:2px dashed var(--blue);background:var(--bg);color:var(--blue)}
+.pick.done button{border-style:solid}
+.pick button.right{background:var(--ok);border-color:var(--ok);color:#fff}
+.pick button.wrong{border-color:var(--warn);color:var(--warn);animation:shake .25s}
+.pick.done button:not(.right){opacity:.35;border-color:var(--line)}
+.flow{font-family:"Orbitron",ui-monospace,monospace;white-space:nowrap}
 @media (max-width:520px){.digits{gap:8px}}
 </style>
 </head>
@@ -119,27 +140,26 @@ p{margin:0}
 
 <main>
   <section class="screen" id="s-pick">
-    <p class="lbl step"><i>1</i>닉네임 정하기 <small class="sub2">(선생님 랭킹판과 신기록판에 나와요)</small></p>
-    <input id="nick" class="nick" maxlength="6" autocomplete="off" placeholder="예: 비트왕7" aria-label="닉네임">
+    <p class="lbl step center"><i>1</i>닉네임 <small class="sub2">(신기록판에 나와요)</small></p>
+    <input id="nick" class="nick" maxlength="6" autocomplete="off" placeholder="닉네임" aria-label="닉네임">
     <p class="nickerr" id="nickerr" aria-live="polite"></p>
     <p class="lbl step"><i>2</i>제한 시간</p>
     <div class="seg" id="limits"></div>
-    <p class="lbl step"><i>3</i>문제 방식</p>
+    <p class="lbl step"><i>3</i>방식</p>
     <div class="seg" id="modes"></div>
-    <p class="lbl step"><i>4</i>몇 자리로 할까요? <small class="sub2">(누르면 바로 시작)</small></p>
+    <p class="lbl step"><i>4</i>몇 칸으로 할까요? <small class="sub2">(누르면 바로 시작)</small></p>
     <div class="digits" id="digits"></div>
-    <p class="lbl">게임 방법</p>
-    <ol class="howto" id="howto"></ol>
   </section>
 
   <section class="screen" id="s-play" hidden>
     <div class="playhead">
       <button class="btn" id="p-back">◀ 뒤로</button>
       <p class="goal"><span id="p-no">1</span> / 10 문제</p>
-      <span class="stat" id="p-time">0.00</span>
+      <span class="stat" id="p-time">0:30</span>
     </div>
     <div class="target" id="target">0</div>
     <div class="bits" id="bits" hidden></div>
+    <p class="guide" id="guide">카드를 눌러서 다 더해 보세요</p>
     <p class="sum" id="sum" aria-live="off"></p>
     <div class="cards" id="cards"></div>
     <div class="answer" id="answer" hidden aria-live="off"></div>
@@ -153,11 +173,12 @@ p{margin:0}
 <div class="overlay" id="overlay" hidden>
   <div class="result" role="dialog" aria-modal="true" aria-labelledby="r-title">
     <h2 id="r-title">10문제 완료!</h2>
-    <p class="endnote" id="r-note" hidden></p>
-    <dl class="stats" id="r-stats"></dl>
+    <div class="hero"><span id="r-hlabel">걸린 시간</span><b id="r-hero">0.00초</b></div>
+    <div class="mine"><span>나의 신기록</span><b id="r-best"></b></div>
+    <div class="mine"><span>잘못 누른 횟수</span><b id="r-wrong"></b></div>
     <p class="rkline" id="r-rank" hidden></p>
     <div class="rkbox" id="rkbox2"></div>
-    <p class="concept">이진수는 <b>0과 1</b> 두 가지 숫자로만 수를 나타내요. 자리마다 <b>1, 2, 4, 8…</b>처럼 2배씩 커지는 값을 가지고, 1인 자리의 값을 모두 더하면 십진수가 돼요.</p>
+    <div class="concept" id="concept">이진수는 0과 1 <span class="pick" data-ok="두"><button>두</button>/<button>열</button></span>가지 숫자로 수를 나타내요. 각 자리마다 <span class="pick" data-ok="2"><button>2</button>/<button>10</button></span>배씩 커져서 <b class="flow">…8 ← 4 ← 2 ← 1</b>처럼 불어나요.</div>
     <div class="row">
       <button class="btn main big" id="r-again">다시 도전</button>
       <button class="btn big" id="r-pick">설정 바꾸기</button>
@@ -170,22 +191,23 @@ p{margin:0}
 "use strict";
 var $=function(id){return document.getElementById(id)};
 var N_Q=10,GAME_NO=7,BIG=1000000;
-var LIMITS=[[0,"없음","10문제 시간 재기"],[60,"1분",""],[120,"2분",""],[180,"3분",""]];
-var MODES=[["bit","십진수 → 이진수","카드를 눌러 만들기"],["dec","이진수 → 십진수","숫자를 눌러 답하기"]];
-var S={n:4,mode:"bit",limit:0,q:0,target:0,bits:[],input:"",t0:0,taps:0,running:false,raf:0,last:0,solved:0,timeout:false};
-var NICK_OK=/^[가-힣a-zA-Z0-9]{1,6}$/;
-try{var sv=JSON.parse(localStorage.getItem("mig|g7|set"))||{};if(sv.mode==="dec")S.mode="dec";if([0,60,120,180].indexOf(sv.limit)>=0)S.limit=sv.limit}catch(e){}
-function saveSet(){try{localStorage.setItem("mig|g7|set",JSON.stringify({mode:S.mode,limit:S.limit}))}catch(e){}}
-function KEY(){return S.mode==="bit"?"mig|g7|best":"mig|g7|best|dec"}
-function loadBest(){try{return JSON.parse(localStorage.getItem(KEY()))||{}}catch(e){return {}}}
-function saveBest(o){try{localStorage.setItem(KEY(),JSON.stringify(o))}catch(e){}}
+// 종목 이름: 방식(bit/dec) + 제한 시간 글자(a=10초,b=20초,c=30초) + "-" + 칸 수  예) bitc-4
+var LIMITS=[[10,"10초","a"],[20,"20초","b"],[30,"30초","c"]];
+var MODES=[["bit","십진수 → 이진수",'5 → 101<sub>(2)</sub>'],["dec","이진수 → 십진수",'101<sub>(2)</sub> → 5']];
+var S={n:4,mode:"bit",limit:30,q:0,target:0,bits:[],input:"",t0:0,wrong:0,taps:0,running:false,raf:0,last:0,solved:0,timeout:false};
+var NICK_OK=/^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9]{1,6}$/;
+try{var sv=JSON.parse(localStorage.getItem("mig|g7|set2"))||{};if(sv.mode==="dec")S.mode="dec";if([10,20,30].indexOf(sv.limit)>=0)S.limit=sv.limit;if([3,4,5].indexOf(sv.n)>=0)S.n=sv.n}catch(e){}
+function saveSet(){try{localStorage.setItem("mig|g7|set2",JSON.stringify({mode:S.mode,limit:S.limit,n:S.n}))}catch(e){}}
+function limLetter(){for(var i=0;i<LIMITS.length;i++)if(LIMITS[i][0]===S.limit)return LIMITS[i][2];return "c"}
+function recEv(n){return S.mode+limLetter()+"-"+(n||S.n)}
+function loadBest(){try{return JSON.parse(localStorage.getItem("mig|g7|b2"))||{}}catch(e){return {}}}
+function saveBest(o){try{localStorage.setItem("mig|g7|b2",JSON.stringify(o))}catch(e){}}
 function getNick(){var v=$("nick").value.trim();if(!NICK_OK.test(v))return "";try{localStorage.setItem("mig|g7|nick",v)}catch(e){}return v}
 function fmtT(ms){return (ms/1000).toFixed(2)+"초"}
-// 기록 점수: 다 풀면 걸린 ms, 시간이 끝나면 (못 푼 문제 수)×1000000 + 걸린 ms
+// 기록 점수: 10문제를 다 풀면 걸린 ms, 시간이 끝나면 (못 푼 문제 수)×1000000 + 제한 시간 ms → 작을수록 좋다
 function score(solved,ms){return (N_Q-solved)*BIG+ms}
-function fmtScore(t){var left=Math.floor(t/BIG);return left?(N_Q-left)+"문제 (시간 끝)":fmtT(t%BIG)}
-function recEv(){return S.mode+"-"+S.n}
-function recFmt(t,m){return fmtScore(t)+" · "+m+"번"}
+function fmtScore(t){var left=Math.floor(t/BIG);return left?(N_Q-left)+"문제":fmtT(t%BIG)}
+function recFmt(t,m){return fmtScore(t)+" · 실수 "+m}
 function show(id){["s-pick","s-play"].forEach(function(s){$(s).hidden=s!==id});window.scrollTo(0,0)}
 function pow(i){return Math.pow(2,i)}
 
@@ -194,7 +216,7 @@ function seg(box,items,cur,set){
   box.innerHTML="";
   items.forEach(function(it){
     var b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",String(it[0]===cur));
-    b.textContent=it[1];if(it[2]){var sm=document.createElement("small");sm.textContent=it[2];b.appendChild(sm)}
+    b.innerHTML=it[1]+(it[2]&&it[2].length>1?"<small>"+it[2]+"</small>":"");
     b.onclick=function(){set(it[0]);saveSet();drawPick()};box.appendChild(b);
   });
 }
@@ -202,27 +224,22 @@ function drawPick(){
   seg($("limits"),LIMITS,S.limit,function(v){S.limit=v});
   seg($("modes"),MODES,S.mode,function(v){S.mode=v});
   var best=loadBest(),box=$("digits");box.innerHTML="";
-  [4,5,6].forEach(function(n){
+  [3,4,5].forEach(function(n){
     var b=document.createElement("button");b.className="dbtn";
-    b.innerHTML='<b>'+n+'</b><span>자리 (1~'+(pow(n)-1)+')</span>';
-    var sm=document.createElement("small");sm.textContent=best[n]?"최고 "+fmtScore(best[n].t):"";b.appendChild(sm);
+    b.innerHTML='<b>'+n+'</b><span>칸 (1~'+(pow(n)-1)+')</span>';
+    var sm=document.createElement("small"),bb=best[recEv(n)];sm.textContent=bb?"최고 "+fmtScore(bb.t):"";b.appendChild(sm);
     b.onclick=function(){
-      if(!getNick()){$("nickerr").textContent="닉네임을 먼저 정해 주세요 (한글·영어·숫자 1~6글자)";$("nick").classList.add("bad");$("nick").focus();window.scrollTo(0,0);return}
-      S.n=n;start();
+      if(!getNick()){$("nickerr").textContent="닉네임을 먼저 적어 주세요 (한글·영어 1~6글자)";$("nick").classList.add("bad");$("nick").focus();window.scrollTo(0,0);return}
+      S.n=n;saveSet();start();
     };
     box.appendChild(b);
   });
-  var lim=S.limit?"<b>"+(S.limit/60)+"분</b> 안에 ":"";
-  $("howto").innerHTML=(S.mode==="bit"
-    ?"<li>위에 나온 <b>십진수</b>와 같아지도록 카드를 눌러 <b>이진수</b>로 만들어요.</li><li>카드를 누르면 <b>1(파란색)</b>, 다시 누르면 <b>0</b>이 돼요. 켜진 카드 값의 합이 바로 아래에 보여요.</li>"
-    :"<li>위에 나온 <b>이진수</b>가 십진수로 얼마인지 숫자판으로 입력해요.</li><li>카드 위의 작은 숫자(1, 2, 4, 8…)가 자리의 값이에요. 맞는 수를 입력하면 바로 다음 문제로 넘어가요.</li>")
-    +"<li>"+lim+"<b>10문제</b>를 가장 빨리 풀면 신기록이에요."+(S.limit?" 시간이 끝나면 푼 문제 수로 순위를 정해요.":"")+" (같으면 적게 누른 사람이 앞서요)</li>"
-    +"<li>끝나면 기록이 <b>선생님 랭킹판</b>으로 자동으로 보내져요.</li>";
 }
 
 /* ---------- 게임 ---------- */
 function sum(){var s=0;for(var i=0;i<S.bits.length;i++)if(S.bits[i])s+=pow(i);return s}
 function drawSum(){var s=sum();var el=$("sum");el.className="sum"+(s>S.target?" over":"");el.innerHTML="지금 합: <b>"+s+"</b> / "+S.target}
+function binStr(t){var str="";for(var i=S.n-1;i>=0;i--)str+=(t>>i)&1;return str}
 function newQuestion(){
   var max=pow(S.n)-1,t;
   do{t=1+Math.floor(Math.random()*max)}while(t===S.target&&max>1);
@@ -234,8 +251,8 @@ function newQuestion(){
     for(k=0;k<cs.length;k++){cs[k].classList.remove("on");cs[k].querySelector("span").textContent="0"}
     drawSum();
   }else{
-    var str="";for(i=S.n-1;i>=0;i--)str+=(t>>i)&1;
-    $("bits").textContent=str;
+    var str=binStr(t);
+    $("bits").innerHTML=str+"<sub>(2)</sub>";
     for(k=0;k<cs.length;k++){var b=str.charAt(k);cs[k].classList.toggle("on",b==="1");cs[k].querySelector("span").textContent=b}
     drawAnswer("");
   }
@@ -263,39 +280,38 @@ function buildPad(){
     pad.appendChild(b);
   });
 }
+function clock(ms){var s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
 function start(){
   cancelAnimationFrame(S.raf);
-  S.q=0;S.taps=0;S.running=false;S.target=0;S.solved=0;S.timeout=false;$("overlay").hidden=true;
+  S.q=0;S.taps=0;S.wrong=0;S.running=false;S.target=0;S.solved=0;S.timeout=false;$("overlay").hidden=true;
   var dec=S.mode==="dec";
-  $("target").hidden=dec;$("sum").hidden=dec;$("bits").hidden=!dec;$("answer").hidden=!dec;$("pad").hidden=!dec;
-  $("p-time").textContent=S.limit?clock(S.limit*1000):"0.00";$("p-time").classList.remove("low");
+  $("target").hidden=dec;$("sum").hidden=dec;$("guide").hidden=dec;$("bits").hidden=!dec;$("answer").hidden=!dec;$("pad").hidden=!dec;
+  $("p-time").textContent=clock(S.limit*1000);$("p-time").classList.remove("low");
   $("p-hint").hidden=false;$("p-hint").textContent=dec?"첫 숫자를 누르면 시간이 시작돼요.":"첫 카드를 누르면 시간이 시작돼요.";
   buildCards();if(dec)buildPad();
   newQuestion();show("s-play");
   loadBoard();
 }
-function clock(ms){var s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
-function begin(){if(S.running||S.q>0||S.taps>0||S.timeout)return false;S.running=true;S.t0=performance.now();$("p-hint").hidden=true;S.raf=requestAnimationFrame(tick);return true}
+function begin(){if(S.running||S.q>0||S.taps>0||S.timeout)return;S.running=true;S.t0=performance.now();$("p-hint").hidden=true;S.raf=requestAnimationFrame(tick)}
 function tick(now){
   if(!S.running)return;
-  var el=now-S.t0;
-  if(S.limit){
-    var left=S.limit*1000-el;
-    $("p-time").textContent=clock(left);$("p-time").classList.toggle("low",left<=10000);
-    if(left<=0){S.running=false;S.timeout=true;S.last=S.limit*1000;finish();return}
-  }else $("p-time").textContent=(el/1000).toFixed(2);
+  var left=S.limit*1000-(now-S.t0);
+  $("p-time").textContent=clock(left);$("p-time").classList.toggle("low",left<=5000);
+  if(left<=0){S.running=false;S.timeout=true;S.last=S.limit*1000;finish();return}
   S.raf=requestAnimationFrame(tick);
 }
 function solvedOne(){
   S.q++;S.solved=S.q;
-  if(S.q>=N_Q){S.running=false;S.last=performance.now()-S.t0;cancelAnimationFrame(S.raf);if(!S.limit)$("p-time").textContent=(S.last/1000).toFixed(2);finish();return true}
+  if(S.q>=N_Q){S.running=false;S.last=performance.now()-S.t0;cancelAnimationFrame(S.raf);finish();return true}
   return false;
 }
 function tap(i,el){
   begin();
   if(!S.running)return;
   S.taps++;
-  S.bits[i]^=1;el.classList.toggle("on",!!S.bits[i]);el.querySelector("span").textContent=S.bits[i];
+  S.bits[i]^=1;
+  if(S.bits[i]!==((S.target>>i)&1))S.wrong++;      // 답과 반대로 누르면 잘못 누른 것
+  el.classList.toggle("on",!!S.bits[i]);el.querySelector("span").textContent=S.bits[i];
   drawSum();
   if(sum()===S.target){
     el.classList.add("ok");
@@ -308,16 +324,16 @@ function key(k){
   begin();
   if(!S.running||lock)return;
   S.taps++;
-  if(k==="지우기")S.input="";
-  else if(k==="⌫")S.input=S.input.slice(0,-1);
-  else if(S.input.length<String(pow(S.n)-1).length)S.input=(S.input+k).replace(/^0+(?=\d)/,"");
-  var maxLen=String(pow(S.n)-1).length;
-  if(+S.input===S.target&&S.input!==""){
+  var ans=String(S.target);
+  if(k==="지우기"){S.input="";drawAnswer("");return}
+  if(k==="⌫"){S.input=S.input.slice(0,-1);drawAnswer("");return}
+  S.input+=k;
+  if(S.input===ans){
     drawAnswer("ok");
     if(solvedOne())return;
     lock=true;setTimeout(function(){lock=false;if(S.running)newQuestion()},180);
-  }else if(S.input.length>=maxLen){
-    drawAnswer("bad");   // 자릿수를 다 채웠는데 틀리면 흔들고 지운다
+  }else if(ans.indexOf(S.input)!==0){
+    S.wrong++;drawAnswer("bad");   // 틀린 숫자를 누르면 흔들고 지운다
     lock=true;setTimeout(function(){lock=false;S.input="";if(S.running)drawAnswer("")},300);
   }else drawAnswer("");
 }
@@ -329,40 +345,54 @@ document.addEventListener("keydown",function(e){
 
 /* ---------- 신기록판 ---------- */
 var REC={busy:false};
+function title(){return (S.mode==="bit"?"십진수 → 이진수":"이진수 → 십진수")+" · "+S.n+"칸 · "+S.limit+"초"}
 function loadBoard(){
   if(!window.RECORDS||REC.busy)return;
   var ev=recEv();REC.busy=true;
-  window.RECORDS.load(GAME_NO,ev).then(function(d){REC.busy=false;if(ev!==recEv())return;window.RECORDS.render($("rkbox"),d,getNick(),recFmt);$("rkstat").textContent=(S.mode==="bit"?"십진수 → 이진수":"이진수 → 십진수")+" "+S.n+"자리 · 많이, 빨리 푼 순서예요"})
+  window.RECORDS.load(GAME_NO,ev).then(function(d){REC.busy=false;if(ev!==recEv())return;window.RECORDS.render($("rkbox"),d,getNick(),recFmt);$("rkstat").textContent=title()})
     .catch(function(e){REC.busy=false;$("rkbox").innerHTML="";$("rkstat").textContent=window.RECORDS.message(e)});
 }
 function finish(){
   cancelAnimationFrame(S.raf);
-  var ms=Math.round(S.last),sc=score(S.solved,ms),best=loadBest(),b=best[S.n];
-  var newBest=!b||sc<b.t||(sc===b.t&&S.taps<b.m);
-  if(newBest){best[S.n]={t:sc,m:S.taps};saveBest(best)}
-  $("r-title").textContent=S.timeout?"⏰ 시간 끝!":"10문제 완료!";
-  $("r-note").hidden=!S.timeout;$("r-note").textContent=S.timeout?"10문제 중 "+S.solved+"문제를 풀었어요":"";
-  $("r-stats").innerHTML="";
-  [[S.timeout?"푼 문제":"걸린 시간",S.timeout?S.solved+" / 10":fmtT(ms)],["누른 횟수",S.taps+"번"],["방식",(S.mode==="bit"?"십→이 ":"이→십 ")+S.n+"자리"],["내 최고",fmtScore(best[S.n].t)]].forEach(function(r){
-    var d=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=r[0];dd.textContent=r[1];d.appendChild(dt);d.appendChild(dd);$("r-stats").appendChild(d);
-  });
+  var ms=Math.round(S.last),sc=score(S.solved,ms),ev=recEv(),best=loadBest(),b=best[ev];
+  var newBest=!b||sc<b.t||(sc===b.t&&S.wrong<b.m);
+  if(newBest){best[ev]={t:sc,m:S.wrong};saveBest(best)}
+  $("r-title").textContent=S.timeout?"⏰ 시간 끝!":"🎉 10문제 완료!";
+  $("r-hlabel").textContent=S.timeout?"푼 문제":"걸린 시간";
+  $("r-hero").textContent=S.timeout?S.solved+" / 10":fmtT(ms);
+  $("r-best").textContent=fmtScore(best[ev].t)+(newBest?" (새 기록!)":"");
+  $("r-wrong").textContent=S.wrong+"번";
   $("r-rank").hidden=true;$("rkbox2").innerHTML="";
+  resetConcept();
   $("overlay").hidden=false;$("r-again").focus();
   var me=getNick();
   if(window.RECORDS&&window.SHEET_URL&&me&&S.solved>0){
-    var ev=recEv();
-    $("rkbox2").innerHTML='<p class="dim">선생님 랭킹판으로 보내는 중…</p>';
-    window.RECORDS.submit(GAME_NO,ev,me,sc,S.taps).then(function(d){
+    $("rkbox2").innerHTML='<p class="dim">신기록판으로 보내는 중…</p>';
+    window.RECORDS.submit(GAME_NO,ev,me,sc,S.wrong).then(function(d){
       if(ev!==recEv())return;
       window.RECORDS.render($("rkbox2"),d,me,recFmt);
-      var el=$("r-rank");el.hidden=false;
       var parts=[];
       if(d.roomRank)parts.push("이번 시간 "+d.roomRank+"위");
       if(d.weekRank===1)parts.push("🌏 이번 주 세계 신기록!!");else if(d.weekRank)parts.push("이번 주 "+d.weekRank+"위");
-      if(d.worldRank===1)parts.push("🏆 학기 세계 신기록!!");
-      el.textContent=parts.join(" · ")||("세계 "+d.worldRank+"위");
+      else if(d.worldRank)parts.push("세계 "+d.worldRank+"위");
+      var el=$("r-rank");el.hidden=!parts.length;el.textContent=parts.join(" · ");
     }).catch(function(e){$("rkbox2").innerHTML='<p class="dim">'+window.RECORDS.message(e)+'</p>'});
   }
+}
+
+/* ---------- 개념 정리: 괄호 안에서 맞는 말 고르기 ---------- */
+function resetConcept(){
+  [].forEach.call(document.querySelectorAll("#concept .pick"),function(p){
+    p.classList.remove("done");
+    [].forEach.call(p.querySelectorAll("button"),function(b){
+      b.className="";b.type="button";
+      b.onclick=function(){
+        if(p.classList.contains("done"))return;
+        if(b.textContent===p.getAttribute("data-ok")){b.className="right";p.classList.add("done")}
+        else{b.className="";void b.offsetWidth;b.className="wrong"}
+      };
+    });
+  });
 }
 
 $("r-again").onclick=start;

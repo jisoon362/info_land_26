@@ -181,34 +181,35 @@ function drawCodes(){
 /* ---------- 이진법 게임 랭킹 (이번 시간 + 이번 주 세계 신기록) ---------- */
 var RK={slot:null,busy:false,data:null};
 var EVN={bit:"십진수 → 이진수",dec:"이진수 → 십진수"};
-function fmtRec(t,m){var left=Math.floor(t/1000000);return (left?(10-left)+"문제 (시간 끝)":(t%1000000/1000).toFixed(2)+"초")+" · "+m+"번"}
+var LIMN={a:"10초",b:"20초",c:"30초"};
+function fmtRec(t,m,ev){var left=Math.floor(t/1000000);return (left?(10-left)+"문제 (시간 끝)":(t%1000000/1000).toFixed(2)+"초")+" · "+(/^(bit|dec)[abc]-/.test(ev)?"실수 "+m:m+"번")}
 function drawRankFilters(){
   var C=window.CLASSCODE,now=C.slot(C.now()),f=$("rfilters");f.innerHTML="";f.appendChild(el("span","","시간"));
   var opts=[[null,"지금 시간"+(now<0?" (수업 밖)":"")]];C.SLOTS.forEach(function(x,i){opts.push([i,C.label(i)])});opts.push([-1,"수업 시간 밖"]);
   opts.forEach(function(o){var b=el("button","chip",o[1]);b.setAttribute("aria-pressed",String(RK.slot===o[0]));b.onclick=function(){RK.slot=o[0];drawRankFilters();loadRanks()};f.appendChild(b)});
 }
-function rankList(rows,cls,weekTop){
+function rankList(rows,cls,weekTop,ev){
   var ol=el("ol","rl"+(cls?" "+cls:""));
   rows.forEach(function(r,i){
     var li=el("li",i<3&&!cls?"top":"");
     li.appendChild(el("span","",i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1)+"위"));
     var nm=el("span","nm",r.nick);
     if(weekTop&&r.nick===weekTop.nick&&r.t===weekTop.t&&r.m===weekTop.m)nm.appendChild(el("span","wr","🌏 이번 주 세계 신기록"));
-    li.appendChild(nm);li.appendChild(el("b","",fmtRec(r.t,r.m)));ol.appendChild(li);
+    li.appendChild(nm);li.appendChild(el("b","",fmtRec(r.t,r.m,ev)));ol.appendChild(li);
   });
   return ol;
 }
 function drawRanks(){
   var g=$("rgrid");g.innerHTML="";var ev=(RK.data&&RK.data.events)||{};
-  var keys=Object.keys(ev).filter(function(k){return /^(bit|dec)-\d$/.test(k)}).sort(function(a,b){return ev[b].roomCount-ev[a].roomCount||(a<b?-1:1)});
+  var keys=Object.keys(ev).filter(function(k){return /^(bit|dec)[abc]?-\d$/.test(k)}).sort(function(a,b){return ev[b].roomCount-ev[a].roomCount||(a<b?-1:1)});
   if(!keys.length){g.appendChild(el("p","empty","이번 주에 들어온 이진법 게임 기록이 아직 없어요."));return}
   keys.forEach(function(k){
-    var d=ev[k],p=k.split("-"),box=el("div","rpanel"),h=el("h3","",EVN[p[0]]+" "+p[1]+"자리");
+    var d=ev[k],mm=/^(bit|dec)([abc]?)-(\d)$/.exec(k),box=el("div","rpanel"),h=el("h3","",EVN[mm[1]]+" · "+mm[3]+(mm[2]?"칸 · "+LIMN[mm[2]]:"자리 (예전 방식)"));
     h.appendChild(el("small","",d.roomCount+"명 · "+d.tries+"판"));box.appendChild(h);
     box.appendChild(el("h4","","이번 시간 랭킹"));
-    if(d.room.length)box.appendChild(rankList(d.room,"",d.week[0]));else box.appendChild(el("p","count","이 시간에는 아직 기록이 없어요."));
+    if(d.room.length)box.appendChild(rankList(d.room,"",d.week[0],k));else box.appendChild(el("p","count","이 시간에는 아직 기록이 없어요."));
     box.appendChild(el("h4","","🌏 이번 주 세계 신기록 (월~일, 모든 반)"));
-    box.appendChild(rankList(d.week.slice(0,3),"week",null));
+    box.appendChild(rankList(d.week.slice(0,3),"week",null,k));
     g.appendChild(box);
   });
 }

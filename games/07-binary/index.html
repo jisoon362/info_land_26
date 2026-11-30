@@ -381,7 +381,12 @@ function finish(){
 }
 
 /* ---------- 개념 정리: 괄호 안에서 맞는 말 고르기 ---------- */
+var CONCEPT={
+  dec:'이진수는 0과 1 <span class="pick" data-ok="두"><button>두</button>/<button>열</button></span>가지 숫자로 수를 나타내요. 각 자리마다 <span class="pick" data-ok="2"><button>2</button>/<button>10</button></span>배씩 커져서 <b class="flow">…8 ← 4 ← 2 ← 1</b>처럼 불어나요.',
+  bit:'십진수는 0~9까지 <span class="pick" data-ok="10"><button>2</button>/<button>10</button></span>가지 숫자로 수를 나타내요. 각 자리마다 <span class="pick" data-ok="10"><button>2</button>/<button>10</button></span>배씩 커져서 <b class="flow">…1000 ← 100 ← 10 ← 1</b>처럼 불어나요.'
+};
 function resetConcept(){
+  $("concept").innerHTML=CONCEPT[S.mode];
   [].forEach.call(document.querySelectorAll("#concept .pick"),function(p){
     p.classList.remove("done");
     [].forEach.call(p.querySelectorAll("button"),function(b){

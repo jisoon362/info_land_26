@@ -127,6 +127,13 @@ p{margin:0}
 .pick button.right{background:var(--ok);border-color:var(--ok);color:#fff}
 .pick button.wrong{border-color:var(--warn);color:var(--warn);animation:shake .25s}
 .pick.done button:not(.right){opacity:.35;border-color:var(--line)}
+.wr{margin-left:auto;text-align:right;line-height:1.25}
+.wr p{margin:0;display:flex;align-items:baseline;gap:8px;justify-content:flex-end}
+.wr span{font-size:14px;font-weight:700}
+.wr b{font-size:20px;font-weight:800;color:var(--warn);font-variant-numeric:tabular-nums}
+.wr small{font-size:12.5px;color:var(--dim)}
+.result .btn:disabled{opacity:.35;cursor:not-allowed}
+#r-lock{color:var(--warn);font-weight:700}
 .flow{font-family:"Orbitron",ui-monospace,monospace;white-space:nowrap}
 @media (max-width:520px){.digits{gap:8px}}
 </style>
@@ -136,6 +143,7 @@ p{margin:0}
   <a class="btn back" href="../../">← 홈으로</a>
   <h1>이진법 게임</h1>
   <button class="btn" data-theme-toggle style="padding:6px 12px;font-size:14px"></button>
+  <div class="wr" id="wr" hidden><p><span>🏅 세계 신기록</span><b id="wr-rec"></b></p><small id="wr-who"></small></div>
 </header>
 
 <main>
@@ -179,6 +187,7 @@ p{margin:0}
     <p class="rkline" id="r-rank" hidden></p>
     <div class="rkbox" id="rkbox2"></div>
     <div class="concept" id="concept">이진수는 0과 1 <span class="pick" data-ok="두"><button>두</button>/<button>열</button></span>가지 숫자로 수를 나타내요. 각 자리마다 <span class="pick" data-ok="2"><button>2</button>/<button>10</button></span>배씩 커져서 <b class="flow">…8 ← 4 ← 2 ← 1</b>처럼 불어나요.</div>
+    <p class="dim" id="r-lock">개념 정리의 괄호를 모두 맞게 골라야 다음으로 넘어갈 수 있어요</p>
     <div class="row">
       <button class="btn main big" id="r-again">다시 도전</button>
       <button class="btn big" id="r-pick">설정 바꾸기</button>
@@ -208,7 +217,7 @@ function fmtT(ms){return (ms/1000).toFixed(2)+"초"}
 function score(solved,ms){return (N_Q-solved)*BIG+ms}
 function fmtScore(t){var left=Math.floor(t/BIG);return left?(N_Q-left)+"문제":fmtT(t%BIG)}
 function recFmt(t,m){return fmtScore(t)+" · 실수 "+m}
-function show(id){["s-pick","s-play"].forEach(function(s){$(s).hidden=s!==id});window.scrollTo(0,0)}
+function show(id){["s-pick","s-play"].forEach(function(s){$(s).hidden=s!==id});if(id==="s-pick")$("wr").hidden=true;window.scrollTo(0,0)}
 function pow(i){return Math.pow(2,i)}
 
 /* ---------- 설정 화면 ---------- */
@@ -346,10 +355,17 @@ document.addEventListener("keydown",function(e){
 /* ---------- 신기록판 ---------- */
 var REC={busy:false};
 function title(){return (S.mode==="bit"?"십진수 → 이진수":"이진수 → 십진수")+" · "+S.n+"칸 · "+S.limit+"초"}
+// 한켠에 이번 주 세계 신기록(1등) 하나만 보여 준다
+function showWR(d){
+  var top=d&&d.week&&d.week[0];
+  $("wr").hidden=!top||$("s-play").hidden&&$("overlay").hidden;
+  if(!top)return;
+  $("wr-rec").textContent=fmtScore(top.t);$("wr-who").textContent=top.nick+" · "+title();
+}
 function loadBoard(){
   if(!window.RECORDS||REC.busy)return;
   var ev=recEv();REC.busy=true;
-  window.RECORDS.load(GAME_NO,ev).then(function(d){REC.busy=false;if(ev!==recEv())return;window.RECORDS.render($("rkbox"),d,getNick(),recFmt);$("rkstat").textContent=title()})
+  window.RECORDS.load(GAME_NO,ev).then(function(d){REC.busy=false;$("rkstat").textContent="";if(ev===recEv())showWR(d)})
     .catch(function(e){REC.busy=false;$("rkbox").innerHTML="";$("rkstat").textContent=window.RECORDS.message(e)});
 }
 function finish(){
@@ -364,18 +380,17 @@ function finish(){
   $("r-wrong").textContent=S.wrong+"번";
   $("r-rank").hidden=true;$("rkbox2").innerHTML="";
   resetConcept();
-  $("overlay").hidden=false;$("r-again").focus();
+  $("overlay").hidden=false;lockOut();var fp=document.querySelector("#concept .pick button");if(fp)fp.focus();
   var me=getNick();
   if(window.RECORDS&&window.SHEET_URL&&me&&S.solved>0){
-    $("rkbox2").innerHTML='<p class="dim">신기록판으로 보내는 중…</p>';
+    $("rkbox2").innerHTML='<p class="dim">기록을 보내는 중…</p>';
     window.RECORDS.submit(GAME_NO,ev,me,sc,S.wrong).then(function(d){
       if(ev!==recEv())return;
-      window.RECORDS.render($("rkbox2"),d,me,recFmt);
+      $("rkbox2").innerHTML="";showWR(d);
       var parts=[];
       if(d.roomRank)parts.push("이번 시간 "+d.roomRank+"위");
-      if(d.weekRank===1)parts.push("🌏 이번 주 세계 신기록!!");else if(d.weekRank)parts.push("이번 주 "+d.weekRank+"위");
-      else if(d.worldRank)parts.push("세계 "+d.worldRank+"위");
-      var el=$("r-rank");el.hidden=!parts.length;el.textContent=parts.join(" · ");
+      if(d.weekRank===1)parts.push("세계 신기록 1위");
+      var el=$("r-rank");el.hidden=!parts.length;el.textContent=me+"님 축하합니다! "+parts.join(", ");
     }).catch(function(e){$("rkbox2").innerHTML='<p class="dim">'+window.RECORDS.message(e)+'</p>'});
   }
 }
@@ -385,6 +400,8 @@ var CONCEPT={
   dec:'이진수는 0과 1 <span class="pick" data-ok="두"><button>두</button>/<button>열</button></span>가지 숫자로 수를 나타내요. 각 자리마다 <span class="pick" data-ok="2"><button>2</button>/<button>10</button></span>배씩 커져서 <b class="flow">…8 ← 4 ← 2 ← 1</b>처럼 불어나요.',
   bit:'십진수는 0~9까지 <span class="pick" data-ok="10"><button>2</button>/<button>10</button></span>가지 숫자로 수를 나타내요. 각 자리마다 <span class="pick" data-ok="10"><button>2</button>/<button>10</button></span>배씩 커져서 <b class="flow">…1000 ← 100 ← 10 ← 1</b>처럼 불어나요.'
 };
+function conceptDone(){var ps=document.querySelectorAll("#concept .pick"),n=0;[].forEach.call(ps,function(p){if(p.classList.contains("done"))n++});return n===ps.length}
+function lockOut(){var ok=conceptDone();$("r-again").disabled=!ok;$("r-pick").disabled=!ok;$("r-lock").hidden=ok;if(ok)$("r-again").focus()}
 function resetConcept(){
   $("concept").innerHTML=CONCEPT[S.mode];
   [].forEach.call(document.querySelectorAll("#concept .pick"),function(p){
@@ -393,7 +410,7 @@ function resetConcept(){
       b.className="";b.type="button";
       b.onclick=function(){
         if(p.classList.contains("done"))return;
-        if(b.textContent===p.getAttribute("data-ok")){b.className="right";p.classList.add("done")}
+        if(b.textContent===p.getAttribute("data-ok")){b.className="right";p.classList.add("done");lockOut()}
         else{b.className="";void b.offsetWidth;b.className="wrong"}
       };
     });

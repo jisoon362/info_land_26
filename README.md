@@ -26,6 +26,8 @@ games/
     index.html
   07-binary/            7번 게임: 이진법 게임 (4·5·6자리, 10문제 빨리 풀기)
     index.html
+  08-robot-trainer/     8번 게임: 로봇 훈련소 (이름표를 붙여 로봇 가르치기, 지도학습)
+    index.html
 ```
 
 ## 새 게임 추가하는 법

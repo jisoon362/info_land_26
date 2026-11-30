@@ -132,6 +132,19 @@ p{margin:0}
 .why b{color:var(--ai)}
 .why b.aha{color:var(--ink);font-weight:800;margin-right:4px}
 
+/* 이긴 쪽은 또렷하게, 진 쪽은 흐리게 (한눈에 승패 알기) */
+.side,.hand .face,.hand span{transition:opacity .25s,transform .25s,box-shadow .25s,filter .25s,background .25s}
+#s-play[data-res="me"] .side.ai,#s-play[data-res="me"] .hand.ai{opacity:.35;filter:saturate(.35)}
+#s-play[data-res="ai"] .side.me,#s-play[data-res="ai"] .hand.me{opacity:.35;filter:saturate(.35)}
+#s-play[data-res="me"] .side.me{transform:scale(1.03);box-shadow:0 0 0 3px var(--me)}
+#s-play[data-res="ai"] .side.ai{transform:scale(1.03);box-shadow:0 0 0 3px var(--ai)}
+#s-play[data-res="me"] .hand.me .face{background:var(--mebg);box-shadow:0 0 0 8px color-mix(in srgb,var(--me) 30%,transparent)}
+#s-play[data-res="ai"] .hand.ai .face{background:var(--aibg);box-shadow:0 0 0 8px color-mix(in srgb,var(--ai) 30%,transparent)}
+.hand.win .face{box-shadow:none}
+/* AI의 생각: 평소엔 희미하게, "이제 알겠다…!" 할 때만 빨갛게 생기 있게 */
+.think{border-color:var(--line);background:var(--cell);opacity:.7;transition:opacity .25s,background .25s,border-color .25s}
+.think.vivid{border-color:var(--ai);background:var(--aibg);opacity:1}
+
 /* 그래프와 기억 */
 .panels{width:100%;display:grid;grid-template-columns:3fr 2fr;gap:14px}
 .panel{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -357,6 +370,7 @@ function play(me,byRandom){
   var plan=choose();      // AI는 내가 고르기 전에 이미 정했다
   var btns=document.querySelectorAll(".pick,#rand");for(var i=0;i<btns.length;i++)btns[i].disabled=true;
   waiting(false);
+  $("s-play").removeAttribute("data-res");
   $("f-me").textContent="✊";$("f-ai").textContent="✊";
   ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("win","shake");void $(id).offsetWidth;$(id).classList.add("shake")});
   $("verdict").className="verdict";$("verdict").textContent="가위, 바위, 보!";
@@ -374,6 +388,7 @@ function play(me,byRandom){
     var grp=byRandom?S.rnd:S.man;grp[0]++;if(r===-1)grp[1]++;
     if(r===-1&&!S.firstAi)S.firstAi=S.round;
     mood(r===-1?"win":r===1?"lose":"draw");
+    $("s-play").setAttribute("data-res",r===1?"me":r===-1?"ai":"draw");
     $("f-me").textContent=EMO[me];$("f-ai").textContent=EMO[plan.ai];
     ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("shake")});
     if(r===1)$("h-me").classList.add("win");else if(r===-1)$("h-ai").classList.add("win");
@@ -407,6 +422,8 @@ function drawBoard(){
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function drawThink(plan,me){
   var box=$("think");box.hidden=false;
+  // 버릇을 읽고 예측해서 냈고 비기지 않았을 때만 또렷한 빨강
+  box.classList.toggle("vivid",plan.guess!==null&&judge(me,plan.ai)!==0);
   var pred=$("pred");pred.innerHTML="";
   if(plan.guess===null){
     $("bars").innerHTML="";
@@ -490,6 +507,7 @@ function startStage(n,keep){
   S={stage:n,round:0,me:0,ai:0,draw:0,busy:false,randUsed:S.randUsed,aiWins:S.aiWins,firstAi:0,rnd:[0,0],man:[0,0],dots:[]};
   var btns=document.querySelectorAll(".pick,#rand");for(var i=0;i<btns.length;i++)btns[i].disabled=false;
   $("overlay").hidden=true;
+  $("s-play").removeAttribute("data-res");$("think").classList.remove("vivid");
   robotIn($("robot"),cfg.c,"idle");
   $("lead").textContent=cfg.name+": "+cfg.desc;
   $("sb-name").textContent=n+"단계 · "+cfg.name+" ("+cfg.tag+")";

@@ -16,9 +16,9 @@ window.GAMES = [
   { no: 1, folder: "01-card-move", title: "문제해결 카드옮기기", grade: "2학년", area: 3, unit: 1, desc: "파란 카드를 눌러서 빨간 카드를 제일 구석으로 옮기기 · 개인전과 릴레이" },
   { no: 2, folder: "02-relay-draw", title: "릴레이 피카소", grade: "2학년", area: 2, unit: 1, desc: "3초씩 이어 그리고 맞히기 · 핵심요소 적기 · 모둠 활동" },
   { no: 3, folder: "03-build-computer", title: "나만의 컴퓨터 만들기", grade: "2학년", area: 1, unit: 1, desc: "퀴즈로 돈을 벌어 하드웨어와 소프트웨어를 사서 컴퓨터 완성하기" },
-  { no: 4, folder: "04-fake-news", title: "사이버 탐정 키우기", grade: "2학년", area: 5, unit: 2, desc: "가짜뉴스·피싱 카드를 분류하고 근거를 찾아 내 탐정 승급시키기 · 개인전과 모둠전" },
+  { no: 4, folder: "04-fake-news", title: "나의 탐정 키우기", grade: "2학년", area: 5, unit: 2, desc: "가짜뉴스·피싱 카드를 분류하고 근거를 찾아 내 탐정 승급시키기 · 개인전과 모둠전" },
   { no: 5, folder: "05-time-click", title: "순발력 디.아.블로", grade: "2학년", area: 2, unit: 1, desc: "아날로그 초시계와 디지털 시계로 1·3·5·8·10초에 딱 맞춰 멈추기 · 연속과 불연속" },
   { no: 6, folder: "06-rps-ai", title: "인간 vs 인공지능, 가위바위보", grade: "2학년", area: 4, unit: 1, desc: "내 버릇을 배워 다음 손을 예측하는 AI와 대결 · 데이터가 쌓일수록 강해지는 AI" },
-  { no: 7, folder: "07-binary", title: "이진법 게임", grade: "2학년", area: 2, unit: 1, desc: "십진수 ↔ 이진수 바꾸기 · 3·4·5칸 · 10·20·30초 제한 · 10문제 빨리 풀면 신기록판에 자동 등록" },
+  { no: 7, folder: "07-binary", title: "진법세계 파파고", grade: "2학년", area: 2, unit: 1, desc: "십진수 ↔ 이진수 바꾸기 · 3·4·5칸 · 10·20·30초 제한 · 10문제 빨리 풀면 신기록판에 자동 등록" },
   { no: 8, folder: "08-robot-trainer", title: "로봇 훈련소", grade: "2학년", area: 4, unit: 1, desc: "카드에 이름표를 붙여 로봇을 가르치고 시험 보기 · 데이터가 다양할수록 똑똑해지는 지도학습" }
 ];

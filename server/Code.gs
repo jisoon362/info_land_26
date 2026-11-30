@@ -111,13 +111,21 @@ function weekOf(day) {
   if (p.length !== 3) return -1;
   return Math.floor((Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000) + 3) / 7);
 }
+// 학기는 「날짜」 칸에서 다시 계산한다 (시트가 "2026-2" 같은 학기 글자를 날짜로 바꿔 버리기 때문)
+function semOf(day) {
+  var p = String(day).replace(/^d/, "").split("-");
+  if (p.length !== 3) return "";
+  var y = +p[0], m = +p[1], dd = +p[2];
+  if ((m > 3 || (m === 3 && dd >= 1)) && (m < 8 || (m === 8 && dd <= 1))) return y + "-1";
+  return m >= 8 ? y + "-2" : (y - 1) + "-2";
+}
 function recLists(info, g, ev) {
   var sh = recSheet(), last = sh.getLastRow(), room = [], world = [], week = [], wk = weekOf(info.day);
   if (last > 1) {
     var v = sh.getRange(2, 1, last - 1, REC_HEAD.length).getValues();
     for (var i = 0; i < v.length; i++) {
       var r = v[i];
-      if (String(r[2]) !== info.sem || Number(r[4]) !== g || String(r[5]) !== ev) continue;
+      if (semOf(r[1]) !== info.sem || Number(r[4]) !== g || String(r[5]) !== ev) continue;
       var item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0 };
       world.push(item);
       if (String(r[1]) === info.day && Number(r[3]) === info.slot) room.push(item);
@@ -143,7 +151,7 @@ function saveRec(q) {
   lock.waitLock(10000);
   try {
     var sh = recSheet();
-    sh.getRange(sh.getLastRow() + 1, 1, 1, REC_HEAD.length).setValues([[info.time, info.day, info.sem, info.slot, g, ev, nick, t, m]]);
+    sh.getRange(sh.getLastRow() + 1, 1, 1, REC_HEAD.length).setValues([[info.time, info.day, "'" + info.sem, info.slot, g, ev, nick, t, m]]);
     var L = recLists(info, g, ev);
     CacheService.getScriptCache().remove(["rec", g, ev, info.day, info.slot].join("|"));
     return recOut(info, L, { roomRank: rankOf(L.room, nick, t, m), worldRank: rankOf(L.world, nick, t, m), weekRank: rankOf(L.week, nick, t, m) });

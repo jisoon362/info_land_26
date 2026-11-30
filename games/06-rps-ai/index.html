@@ -256,8 +256,9 @@ p{margin:0}
   <section class="screen" id="s-intro">
     <div class="hero" aria-hidden="true">✊✌️🖐️</div>
     <h2>몇 번부터 인공지능이 이기기 시작할까?</h2>
-    <p class="dim">AI는 네가 낸 손을 기억해요. 기억이 쌓일수록 너의 버릇을 찾아내서 다음 손을 예측해요. 로봇 4단계를 차례로 클리어해 보세요!</p>
+    <p class="dim">AI는 네가 낸 손을 기억해요. 기억이 쌓일수록 너의 버릇을 찾아내서 다음 손을 예측해요. 1단계부터 시작해서 로봇을 하나씩 이기며 4단계까지 올라가 보세요!</p>
     <div class="stages" id="stages"></div>
+    <button class="btn main big" id="go">1단계부터 시작 ▶</button>
   </section>
 
   <!-- 대결 -->
@@ -295,7 +296,7 @@ p{margin:0}
         </div>
       </div>
     </div>
-    <div class="row"><button class="btn" id="reset">단계 선택으로</button></div>
+    <div class="row"><button class="btn" id="reset">처음으로</button></div>
 
     <p class="tip" id="tip" hidden></p>
 
@@ -330,7 +331,7 @@ p{margin:0}
     <div class="row">
       <button class="btn main big" id="ov-next" hidden>다음 단계 ▶</button>
       <button class="btn big" id="ov-retry">다시 도전</button>
-      <button class="btn big" id="ov-menu">단계 선택</button>
+      <button class="btn big" id="ov-menu">처음부터</button>
     </div>
   </div>
 </div>
@@ -597,15 +598,13 @@ function showQuiz(cfg){
   });
 }
 function drawStages(){
-  var box=$("stages"),c=cleared();box.innerHTML="";
+  var box=$("stages");box.innerHTML="";
   STAGES.forEach(function(g){
-    var locked=g.n>c+1,b=document.createElement("button");b.className="stg";b.style.setProperty("--c",g.c);b.disabled=locked;
-    var rb=el("div");robotIn(rb,g.c,locked?"draw":"idle",g.n);rb.className="robot";
+    var b=document.createElement("div");b.className="stg";b.style.setProperty("--c",g.c);
+    var rb=el("div");robotIn(rb,g.c,"idle",g.n);rb.className="robot";
     var t=el("div");
     t.appendChild(el("em","",g.n+"단계"));t.appendChild(el("b","",g.name));t.appendChild(el("small","",g.tag+" · "+g.desc));
-    t.appendChild(el("span","st",locked?"🔒 앞 단계를 먼저 클리어하세요":g.n<=c?"✅ 클리어":"도전!"));
     b.appendChild(rb);b.appendChild(t);
-    b.onclick=function(){startStage(g.n,false)};
     box.appendChild(b);
   });
 }
@@ -615,6 +614,7 @@ $("rand").onclick=function(){play(rnd3(),true)};
 $("reset").onclick=function(){clearTimeout(S.waitT);drawStages();show("s-intro")};
 $("ov-retry").onclick=function(){startStage(S.stage,true)};
 $("ov-next").onclick=function(){startStage(S.stage+1,true)};
+$("go").onclick=function(){startStage(1,false)};
 $("ov-menu").onclick=function(){$("overlay").hidden=true;drawStages();show("s-intro")};
 document.addEventListener("keydown",function(e){
   if($("s-play").hidden||!$("overlay").hidden||e.repeat)return;

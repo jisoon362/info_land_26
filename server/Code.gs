@@ -198,6 +198,7 @@ function doPost(e) {
   try { q = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: "format" }); }
   if (q.game === "rec") return saveRec(q);
   if (q.game === "note") return saveNote(q);
+  if (q.game === "lock") return saveLocks(q);
   var n = nowInfo();
   // 수업 시간에는 그 교시의 수업 코드가 맞아야 받고, 수업 시간이 아니면 코드 없이 받는다
   // 수업 코드 확인은 하지 않는다
@@ -256,12 +257,26 @@ function saveNote(q) {
   return out({ ok: true, saved: g });
 }
 
+/* ---------- 게임 잠금: 선생님이 잠근 게임 번호 목록 (누구나 읽고, 선생님 비밀번호로만 바꾼다) ---------- */
+function readLocks() {
+  try { var v = JSON.parse(PropertiesService.getScriptProperties().getProperty("locks") || "[]"); return v instanceof Array ? v : []; } catch (err) { return []; }
+}
+function getLocks() { return out({ ok: true, locks: readLocks() }); }
+function saveLocks(q) {
+  if (!isTeacher(q.pin)) return out({ ok: false, error: "pin" });
+  var list = (q.games instanceof Array ? q.games : []).map(function (x) { return Math.round(Number(x)); })
+    .filter(function (x, i, a) { return x >= 1 && x <= 50 && a.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
+  PropertiesService.getScriptProperties().setProperty("locks", JSON.stringify(list));
+  return out({ ok: true, locks: list });
+}
+
 // 선생님 결과 보기 화면이 목록을 가져갈 때
 function doGet(e) {
   var q = (e && e.parameter) || {};
   if (q.view === "rec") return getRec(q);
   if (q.view === "board") return getBoard(q);
   if (q.view === "notes") return getNotes();
+  if (q.view === "locks") return getLocks();
   var n = nowInfo();
   // 선생님 비밀번호면 오늘 전체, 학생은 지금 시간대(이번 교시 또는 수업 외) 결과만 볼 수 있다
   var teacher = cyrb("T|" + SECRET + "|" + String(q.pin || "")) === TPIN || String(q.pin || "") === "1218";

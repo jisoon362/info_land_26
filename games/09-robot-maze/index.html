@@ -175,6 +175,16 @@ p{margin:0}
 .minfo{display:flex;justify-content:space-between;font-size:14px;color:var(--dim)}
 .panel{flex:1 1 320px;max-width:460px;display:flex;flex-direction:column;gap:12px}
 .palette{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.palette2{display:grid;grid-template-columns:1.6fr 1fr;gap:8px}
+.blk.P,.blk.E{background:#ea580c;flex-direction:row;justify-content:center;gap:8px;padding:10px 6px}
+.blk.P b,.blk.E b{font-size:24px}
+.repn{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:2px}
+.repn span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.25);font-size:20px;font-weight:800}
+.repbox{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:8px;border-radius:14px;background:#ea580c;color:#fff}
+.repbox .blk.P{padding:6px}
+.chip.P,.chip.E{background:#ea580c}
+.chip.in{box-shadow:inset 0 -4px 0 #fdba74}
+.chip.in2{box-shadow:inset 0 -4px 0 #fdba74,inset 0 -8px 0 #fed7aa}
 .blk{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:14px;border:0;font-weight:700;font-size:16px;color:#fff;user-select:none}
 .blk b{font-size:30px;line-height:1}
 .blk.F{background:#2563eb}.blk.L{background:#7c3aed}.blk.R{background:#db2777}
@@ -214,9 +224,10 @@ p{margin:0}
     <p class="lbl">게임 방법</p>
     <ol class="howto">
       <li><b>명령 블록</b>(↑ 전진, ↰ 왼쪽으로 돌기, ↱ 오른쪽으로 돌기)을 눌러 프로그램을 먼저 쌓아요.</li>
+      <li>같은 명령이 되풀이되면 <b>🔁 반복 시작</b>(횟수 고르기)과 <b>⤴ 반복 끝</b> 사이에 블록을 넣어 짧게 만들 수 있어요.</li>
       <li><b>▶ 실행</b>을 누르면 로봇이 블록을 차례대로 실행해요. 로봇은 <b>자기가 보는 방향</b>을 기준으로 돌아요.</li>
       <li>벽이나 미로 밖으로 나가면 멈춰요. 틀린 블록을 찾아 고친 뒤 다시 실행하세요.</li>
-      <li>첫 블록을 누르면 시간이 시작돼요. <b>도착</b>하면 끝! 시간이 같으면 블록을 적게 쓴 사람이 앞서요.</li>
+      <li>첫 블록을 누르면 시간이 시작돼요. <b>도착</b>하면 끝! 시간이 같으면 블록을 적게 쓴 사람이 앞서요. (반복을 쓰면 블록이 줄어요!)</li>
     </ol>
   </section>
 
@@ -236,6 +247,13 @@ p{margin:0}
           <button class="blk L" data-b="L"><b>↰</b>왼쪽으로 돌기</button>
           <button class="blk F" data-b="F"><b>↑</b>전진</button>
           <button class="blk R" data-b="R"><b>↱</b>오른쪽으로 돌기</button>
+        </div>
+        <div class="palette2">
+          <div class="repbox">
+            <button class="blk P" data-b="P"><b>🔁</b>반복 시작</button>
+            <div class="repn"><span role="button" tabindex="0" id="rep-m" aria-label="반복 횟수 줄이기">−</span><b id="rep-n">2</b>번 반복<span role="button" tabindex="0" id="rep-p" aria-label="반복 횟수 늘리기">+</span></div>
+          </div>
+          <button class="blk E" data-b="E"><b>⤴</b>반복 끝</button>
         </div>
         <div class="pinfo"><span>내 프로그램 <small>(블록을 누르면 지워져요)</small></span><span id="p-count">0 / 40</span></div>
         <div class="prog" id="prog" aria-live="polite"></div>
@@ -278,7 +296,28 @@ var $=function(id){return document.getElementById(id)};
 var GAME_NO=9,MAXB=40,STEP=330;
 var DX=[0,1,0,-1],DY=[-1,0,1,0],DN=["북","동","남","서"];
 var LEVELS=[[5,"쉬움"],[6,"보통"],[7,"어려움"]];
-var BL={F:["↑","전진"],L:["↰","왼쪽"],R:["↱","오른쪽"]};
+var BL={F:["↑","전진"],L:["↰","왼쪽"],R:["↱","오른쪽"],E:["⤴","반복 끝"]};
+var REPN=2;
+function kind(b){return b.charAt(0)}   // 반복 시작은 "P3"처럼 횟수를 붙여 저장한다
+function label(b){return kind(b)==="P"?"🔁 "+b.slice(1)+"번 반복":BL[b][0]+" "+BL[b][1]}
+// 반복을 풀어서 실제로 실행할 순서를 만든다: [{op, idx}] (idx = 프로그램의 몇 번째 블록인지)
+function expand(prog){
+  var stack=[],pairs={},i;
+  for(i=0;i<prog.length;i++){
+    if(kind(prog[i])==="P")stack.push(i);
+    else if(prog[i]==="E"){if(!stack.length)return {err:i,why:"짝이 되는 🔁 반복 시작이 없는 ⤴ 반복 끝이에요"};pairs[stack.pop()]=i}
+  }
+  if(stack.length)return {err:stack[stack.length-1],why:"이 🔁 반복 시작에 짝이 되는 ⤴ 반복 끝이 없어요"};
+  var steps=[];
+  (function walk(a,b){
+    for(var k=a;k<b&&steps.length<400;k++){
+      var t=prog[k];
+      if(kind(t)==="P"){var e=pairs[k],n=+t.slice(1);for(var r=0;r<n;r++)walk(k+1,e);k=e}
+      else steps.push({op:t,idx:k});
+    }
+  })(0,prog.length);
+  return {steps:steps};
+}
 var S={n:6,walls:[],sx:0,sy:0,gx:0,gy:0,x:0,y:0,d:0,rot:0,prog:[],rid:0,used:0,last:0,running:false,started:false,t0:0,raf:0,runs:0,minB:0,done:false};
 var NICK_OK=/^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9]{1,6}$/;
 try{var sn=+localStorage.getItem("mig|g9|n");if([5,6,7].indexOf(sn)>=0)S.n=sn}catch(e){}
@@ -349,9 +388,12 @@ function clearTrail(){[].forEach.call(document.querySelectorAll(".cell.trail,.ce
 function drawProg(now,err){
   var p=$("prog");p.innerHTML="";
   if(!S.prog.length){var e=document.createElement("span");e.className="empty";e.textContent="위의 블록을 눌러 프로그램을 쌓아요";p.appendChild(e)}
+  var depth=0;
   S.prog.forEach(function(b,i){
-    var c=document.createElement("button");c.type="button";c.className="chip "+b+(i===now?" now":"")+(i===err?" err":"");
-    c.innerHTML="<small>"+(i+1)+"</small>"+BL[b][0]+" "+BL[b][1];c.setAttribute("aria-label",(i+1)+"번째 "+BL[b][1]+" 블록, 누르면 지워져요");
+    if(b==="E")depth=Math.max(0,depth-1);
+    var c=document.createElement("button");c.type="button";c.className="chip "+kind(b)+(depth===1?" in":depth>1?" in2":"")+(i===now?" now":"")+(i===err?" err":"");
+    if(kind(b)==="P")depth++;
+    c.innerHTML="<small>"+(i+1)+"</small>"+label(b);c.setAttribute("aria-label",(i+1)+"번째 "+label(b)+" 블록, 누르면 지워져요");
     c.onclick=function(){if(S.running||S.done)return;S.prog.splice(i,1);edited()};
     p.appendChild(c);
   });
@@ -364,23 +406,28 @@ function edited(){clearTrail();home();msg("","");drawProg()}
 function msg(t,c){var m=$("msg");m.textContent=t;m.className="msg"+(c?" "+c:"")}
 function begin(){if(S.started)return;S.started=true;S.t0=performance.now();$("p-hint").hidden=true;S.raf=requestAnimationFrame(tick)}
 function tick(now){if(!S.started||S.done)return;$("p-time").textContent=((now-S.t0)/1000).toFixed(2);S.raf=requestAnimationFrame(tick)}
-function addBlock(b){if(S.running||S.done||S.prog.length>=MAXB)return;begin();S.prog.push(b);edited()}
+function addBlock(b){if(S.running||S.done||S.prog.length>=MAXB)return;begin();S.prog.push(b==="P"?"P"+REPN:b);edited()}
+function setRep(v){REPN=Math.max(2,Math.min(9,v));$("rep-n").textContent=REPN}
 
 /* ---------- 실행: 블록을 하나씩 차례대로 ---------- */
 function run(){
   if(S.running||S.done||!S.prog.length)return;
   begin();S.running=true;S.runs++;$("m-runs").textContent="실행 "+S.runs+"번";
-  clearTrail();home();msg("실행 중…","");drawProg(0);
+  clearTrail();home();
+  var ex=expand(S.prog);
+  if(ex.err!==undefined){S.running=false;drawProg(-1,ex.err);msg((ex.err+1)+"번째 블록: "+ex.why+".","bad");return}
+  var steps=ex.steps;
+  msg("실행 중…","");drawProg(steps.length?steps[0].idx:-1);
   var i=0,id=++S.rid;
   setTimeout(function step(){
     if(id!==S.rid)return;
-    if(i>=S.prog.length){
+    if(i>=steps.length){
       S.running=false;drawProg();
       msg("블록을 다 실행했지만 아직 도착하지 못했어요. 블록을 더 이어 보세요!","bad");
       return;
     }
-    drawProg(i);
-    var b=S.prog[i];
+    var bi=steps[i].idx;drawProg(bi);
+    var b=steps[i].op;
     if(b==="L"){S.d=(S.d+3)%4;S.rot-=90;place(true)}
     else if(b==="R"){S.d=(S.d+1)%4;S.rot+=90;place(true)}
     else{
@@ -388,9 +435,9 @@ function run(){
       if(isWall(nx,ny)){
         var r=$("robot");r.className="robot";void r.offsetWidth;r.className="robot bump";
         var cc=$("c"+nx+"_"+ny);if(cc)cc.classList.add("crash");
-        S.running=false;drawProg(-1,i);
+        S.running=false;drawProg(-1,bi);
         var out=nx<0||ny<0||nx>=S.n||ny>=S.n;
-        msg((i+1)+"번째 블록에서 "+(out?"미로 밖으로 나가려고 했어요":"벽에 부딪혔어요")+". 고쳐서 다시 실행해요!","bad");
+        msg((bi+1)+"번째 블록에서 "+(out?"미로 밖으로 나가려고 했어요":"벽에 부딪혔어요")+". 고쳐서 다시 실행해요!","bad");
         return;
       }
       var tc=$("c"+S.x+"_"+S.y);if(tc)tc.classList.add("trail");
@@ -398,7 +445,7 @@ function run(){
       if(S.x===S.gx&&S.y===S.gy){
         S.running=false;S.done=true;S.last=performance.now()-S.t0;cancelAnimationFrame(S.raf);
         $("p-time").textContent=(S.last/1000).toFixed(2);
-        S.used=i+1;drawProg(i);$("robot").classList.add("win");msg("🎉 도착!","good");
+        S.used=S.prog.length;drawProg(bi);$("robot").classList.add("win");msg("🎉 도착!","good");
         setTimeout(finish,600);return;
       }
     }
@@ -416,7 +463,8 @@ function start(){
 
 /* ---------- 신기록 ---------- */
 var REC={busy:false};
-function showWR(d){
+function showWR(d){$("wr").hidden=true;return;   // 순위·신기록은 선생님 갤러리에서만 본다
+
   var top=d&&d.week&&d.week[0];
   $("wr").hidden=!top||$("s-play").hidden&&$("overlay").hidden;
   if(!top)return;
@@ -434,7 +482,8 @@ function finish(){
   if(newBest){best[ev]={t:ms,m:used};saveBest(best)}
   $("r-hero").textContent=fmtT(ms);
   $("r-best").textContent=fmtT(best[ev].t);$("r-mynick").textContent=getNick()||"";$("r-world").hidden=true;$("r-new").hidden=!newBest;$("mybest").classList.toggle("new",!!newBest);
-  $("r-blocks").textContent=used+"개"+(used<=S.minB?" (최소! 👍)":" (최소 "+S.minB+"개)");
+  var usedRep=S.prog.some(function(b){return kind(b)==="P"});
+  $("r-blocks").textContent=used+"개"+(used<S.minB?" (반복으로 줄였어요! 👍)":used===S.minB?" (최소! 👍)":" (반복 없이 최소 "+S.minB+"개"+(usedRep?"":" · 반복을 써 보세요")+")");
   $("r-runs").textContent=S.runs+"번";
   $("r-rank").hidden=true;$("rkbox2").innerHTML="";
   resetConcept();
@@ -444,19 +493,13 @@ function finish(){
     $("rkbox2").innerHTML='<p class="dim">기록을 보내는 중…</p>';
     window.RECORDS.submit(GAME_NO,ev,me,ms,used).then(function(d){
       if(ev!==recEv())return;
-      $("rkbox2").innerHTML="";showWR(d);
-      var wt=d.week&&d.week[0];
-      if(wt){$("r-wrec").textContent=fmtT(wt.t);$("r-wwho").textContent=wt.nick+" · "+title();$("r-world").hidden=false}
-      var lines=[];
-      if(d.roomRank)lines.push("이번 시간 "+d.roomRank+"위");
-      if(d.weekRank)lines.push("세계신기록 "+d.weekRank+"위");
-      var el=$("r-rank");el.hidden=!lines.length;el.innerHTML=lines.join("<br>");
+      $("rkbox2").innerHTML='<p class="dim">✓ 기록을 선생님께 보냈어요</p>';
     }).catch(function(e){$("rkbox2").innerHTML='<p class="dim">'+window.RECORDS.message(e)+'</p>'});
   }
 }
 
 /* ---------- 개념 정리 ---------- */
-var CONCEPT='프로그램은 명령 블록을 <span class="pick" data-ok="차례대로"><button>차례대로</button>/<button>한꺼번에</button></span> 실행해요. 로봇은 <span class="pick" data-ok="자기"><button>화면</button>/<button>자기</button></span>가 보는 방향을 기준으로 돌아요. 프로그램에서 틀린 곳을 찾아 고치는 것을 <span class="pick" data-ok="디버깅"><button>디버깅</button>/<button>입력</button></span>이라고 해요.';
+var CONCEPT='프로그램은 명령 블록을 <span class="pick" data-ok="차례대로"><button>차례대로</button>/<button>한꺼번에</button></span> 실행해요. 로봇은 <span class="pick" data-ok="자기"><button>화면</button>/<button>자기</button></span>가 보는 방향을 기준으로 돌아요. 같은 명령을 여러 번 되풀이하는 것을 <span class="pick" data-ok="반복"><button>순차</button>/<button>반복</button></span>이라고 해요. 프로그램에서 틀린 곳을 찾아 고치는 것을 <span class="pick" data-ok="디버깅"><button>디버깅</button>/<button>입력</button></span>이라고 해요.';
 function conceptDone(){var ps=document.querySelectorAll("#concept .pick"),n=0;[].forEach.call(ps,function(p){if(p.classList.contains("done"))n++});return n===ps.length}
 function lockOut(){var ok=conceptDone();$("r-again").disabled=!ok;$("r-pick").disabled=!ok;$("r-lock").hidden=ok;if(ok)$("r-again").focus()}
 function resetConcept(){
@@ -484,6 +527,7 @@ document.addEventListener("keydown",function(e){
   else if(e.key==="Backspace"){e.preventDefault();if(!S.running&&!S.done&&S.prog.length){S.prog.pop();edited()}}
   else if(e.key==="Enter"&&e.target.tagName!=="BUTTON"){e.preventDefault();run()}
 });
+[["rep-m",-1],["rep-p",1]].forEach(function(x){var el=$(x[0]);el.addEventListener("pointerdown",function(e){e.preventDefault();setRep(REPN+x[1])});el.addEventListener("keydown",function(e){if(e.key===" "||e.key==="Enter"){e.preventDefault();setRep(REPN+x[1])}})});
 $("undo").onclick=function(){if(S.running||S.done)return;S.prog.pop();edited()};
 $("clear").onclick=function(){if(S.running||S.done)return;S.prog=[];edited()};
 $("run").onclick=run;
@@ -497,5 +541,6 @@ drawPick();
 })();
 </script>
 <script>window.CLASSCODE.mountGate(9);</script>
+<script src="../../lock.js" data-game="9"></script>
 </body>
 </html>

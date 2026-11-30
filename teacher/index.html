@@ -39,6 +39,15 @@ main{padding:18px 20px 40px;max-width:1280px;margin:0 auto;display:flex;flex-dir
 .filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .filters span{font-size:14px;color:var(--dim);margin-right:4px}
 .chip{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--dim);font-variant-numeric:tabular-nums}
+#locks{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.lkrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lkstate{font-size:14px;font-weight:600;color:var(--dim)}
+.lkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.lk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);text-align:left;font-weight:600}
+.lk i{font-style:normal;font-size:22px}
+.lk small{display:block;font-size:12.5px;font-weight:500;color:var(--dim)}
+.lk.on{border-color:var(--warn);background:#fef2f2;color:#991b1b}
+:root[data-theme="dark"] .lk.on{background:#3a1d1d;color:#fecaca}
 .chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .count{font-size:14px;color:var(--dim)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;list-style:none;margin:0;padding:0}
@@ -100,6 +109,13 @@ tr.now td{color:var(--blue)}
     <h2 class="t">오늘의 수업 코드</h2>
     <p class="count">코드는 시간마다, 게임마다 다른 두 자리 숫자예요. 지금 시간은 파란색으로 표시돼요. 표에 없는 시간에는 코드 없이 열려요.</p>
     <div style="overflow-x:auto"><table id="codetable"></table></div>
+  </section>
+
+  <section id="locks" hidden>
+    <h2 class="t">🔒 게임 잠금</h2>
+    <p class="count">잠근 게임은 학생 화면이 「잠겨 있어요」로 덮여요. 풀면 15초 안에 저절로 열려요.</p>
+    <div class="lkrow"><button class="btn" id="lk-all">🔒 모두 잠그기</button><button class="btn" id="lk-none">🔓 모두 풀기</button><span class="lkstate" id="lk-state" aria-live="polite"></span></div>
+    <div class="lkgrid" id="lk-grid"></div>
   </section>
 
   <section id="ranks" hidden>
@@ -178,6 +194,35 @@ function drawCodes(){
     t.appendChild(tr);
   });
 }
+/* ---------- 게임 잠금 ---------- */
+var LK={list:[],busy:false};
+function drawLocks(){
+  var box=$("lk-grid");box.innerHTML="";
+  (window.GAMES||[]).slice().sort(function(a,b){return a.no-b.no}).forEach(function(g){
+    var on=LK.list.indexOf(g.no)>=0,b=el("button","lk"+(on?" on":""));b.type="button";b.setAttribute("aria-pressed",String(on));
+    b.appendChild(el("i","",on?"🔒":"🔓"));var t=el("span","",g.no+". "+g.title);t.appendChild(el("small","",on?"잠김 · 누르면 풀기":"열림 · 누르면 잠그기"));b.appendChild(t);
+    b.onclick=function(){var l=LK.list.slice(),i=l.indexOf(g.no);if(i>=0)l.splice(i,1);else l.push(g.no);saveLocks(l)};
+    box.appendChild(b);
+  });
+  var n=LK.list.length;$("lk-state").textContent=n?n+"개 게임이 잠겨 있어요":"모든 게임이 열려 있어요";
+}
+function loadLocks(){
+  fetch(URL_+"?view=locks&_="+Date.now(),{redirect:"follow"}).then(function(r){return r.json()}).then(function(j){
+    if(j.ok&&j.locks instanceof Array){if(!LK.busy){LK.list=j.locks;drawLocks()}}
+    else{$("lk-grid").innerHTML="";$("lk-state").textContent="잠금을 쓰려면 Apps Script를 최신 server/Code.gs로 다시 배포해 주세요."}
+  }).catch(function(){});
+}
+function saveLocks(list){
+  LK.busy=true;var old=LK.list;LK.list=list;drawLocks();$("lk-state").textContent="저장하는 중…";
+  fetch(URL_,{method:"POST",body:JSON.stringify({game:"lock",pin:"1218",games:list}),redirect:"follow"}).then(function(r){return r.json()}).then(function(j){
+    LK.busy=false;
+    if(j.ok&&j.locks instanceof Array){LK.list=j.locks;drawLocks()}
+    else{LK.list=old;drawLocks();$("lk-state").textContent=j.error==="pin"?"선생님 코드가 맞지 않아요.":"저장하지 못했어요. Apps Script를 최신 버전으로 다시 배포해 주세요."}
+  }).catch(function(){LK.busy=false;LK.list=old;drawLocks();$("lk-state").textContent="인터넷 연결 문제로 저장하지 못했어요."});
+}
+$("lk-all").onclick=function(){saveLocks((window.GAMES||[]).map(function(g){return g.no}))};
+$("lk-none").onclick=function(){saveLocks([])};
+
 /* ---------- 진법세계 파파고 랭킹 (이번 시간 + 이번 주 세계 신기록) ---------- */
 var RK={slot:null,busy:false,data:null};
 var EVN={bit:"십진수 → 이진수",dec:"이진수 → 십진수"};
@@ -238,7 +283,7 @@ function load(first){
         if(first){$("err").textContent=j.error==="pin"?"선생님 코드가 달라요.":"불러오지 못했어요.";return}
         status("불러오지 못했어요",true);return;
       }
-      if(first){$("login").hidden=true;$("board").hidden=false;if(window.CLASSCODE.enabled){$("codes").hidden=false;drawCodes();setInterval(drawCodes,30000);}$("ranks").hidden=false;drawRankFilters();loadRanks();setInterval(function(){if(!document.hidden)loadRanks()},10000);timer=setInterval(function(){if(!document.hidden)load(false)},10000)}
+      if(first){$("login").hidden=true;$("board").hidden=false;if(window.CLASSCODE.enabled){$("codes").hidden=false;drawCodes();setInterval(drawCodes,30000);}$("locks").hidden=false;drawLocks();loadLocks();setInterval(function(){if(!document.hidden)loadLocks()},15000);$("ranks").hidden=false;drawRankFilters();loadRanks();setInterval(function(){if(!document.hidden)loadRanks()},10000);timer=setInterval(function(){if(!document.hidden)load(false)},10000)}
       j.rows.forEach(function(r){if(!r.period)r.period=99});rows=rows.concat(j.rows);since=Math.max(since,j.last);
       var d=new Date();status("연결됨 · "+d.getHours()+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2)+" 갱신 · 10초마다 새로 고쳐요");
       if(first||j.rows.length)draw();

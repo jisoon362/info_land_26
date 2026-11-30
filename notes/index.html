@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../theme.js"></script>
+<script>document.write('<script src="../config.js?t='+Date.now()+'"><\/script>')</script>
+<script src="../games.js"></script>
+<script src="defaults.js"></script>
+<title>선생님 노트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ffffff;--line:#e2e5ea;--ink:#0f172a;--dim:#64748b;--cell:#f3f5f8;--blue:#2563eb;--soft:#eff4ff;--warn:#dc2626;--ok:#16a34a;
+  --note:#fffbea;--noteline:#f1e3a6;
+  --font-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{--bg:#121815;--line:#2b3831;--ink:#eef3ef;--dim:#9aaba1;--cell:#1c2520;--blue:#6ea0ff;--soft:#1c2b45;--warn:#f87171;--ok:#4ade80;--note:#24221a;--noteline:#4a4428;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 20px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;font-weight:600;margin:0}
+.btn{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:500;white-space:nowrap;text-decoration:none;color:var(--ink)}
+.btn.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.back{border-radius:999px;padding:6px 14px;font-size:14px}
+.push{margin-left:auto}
+main{max-width:1080px;margin:0 auto;padding:18px 20px 40px;display:grid;grid-template-columns:250px 1fr;gap:20px;align-items:start}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+nav{display:flex;flex-direction:column;gap:6px;position:sticky;top:12px}
+@media (max-width:760px){nav{position:static;flex-direction:row;flex-wrap:wrap}}
+nav button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+nav button b{font-size:15.5px;font-weight:600}
+nav button small{font-size:12.5px;color:var(--dim)}
+nav button[aria-current="true"]{border-color:var(--blue);background:var(--soft)}
+nav button[aria-current="true"] b{color:var(--blue)}
+nav button i{font-style:normal;font-size:11.5px;color:var(--ok);font-weight:600}
+.note{background:var(--note);border:1px solid var(--noteline);border-radius:16px;padding:22px 26px 26px;min-height:300px}
+.nhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;border-bottom:2px dashed var(--noteline);padding-bottom:10px;margin-bottom:14px}
+.nhead h2{margin:0;font-size:26px;font-weight:700}
+.nhead small{color:var(--dim);font-size:14px}
+.nhead .tools{margin-left:auto;display:flex;gap:6px}
+.body{font-size:var(--fs,19px);line-height:1.75}
+.body h3{font-size:1.05em;margin:18px 0 6px;font-weight:700}
+.body h3:first-child{margin-top:0}
+.body ul{margin:4px 0 10px;padding-left:1.3em}
+.body li{margin:4px 0}
+.body p{margin:4px 0 10px}
+.body b{color:var(--blue)}
+.body .empty{color:var(--dim)}
+textarea{width:100%;min-height:420px;border-radius:12px;border:2px solid var(--blue);background:var(--bg);padding:12px;font-size:16px;line-height:1.6;resize:vertical}
+.help{font-size:13.5px;color:var(--dim);margin:6px 0}
+.state{font-size:14px;font-weight:600;min-height:1.4em;margin:8px 0 0}
+.state.bad{color:var(--warn)}.state.good{color:var(--ok)}
+.erow{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.pinbox{display:flex;gap:6px;align-items:center}
+.pinbox input{width:120px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+</style>
+</head>
+<body>
+<header>
+  <a class="btn back" href="../">← 홈으로</a>
+  <h1>📒 선생님 노트</h1>
+  <span class="push"></span>
+  <button class="btn" id="smaller" aria-label="글자 작게">가-</button>
+  <button class="btn" id="bigger" aria-label="글자 크게">가+</button>
+  <form class="pinbox" id="pinform" autocomplete="off">
+    <input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="선생님 코드" aria-label="선생님 코드">
+    <button class="btn" type="submit">✏️ 편집 켜기</button>
+  </form>
+  <span id="editon" class="btn" hidden>✏️ 편집 중</span>
+  <button class="btn" data-theme-toggle style="padding:6px 12px;font-size:14px"></button>
+</header>
+
+<main>
+  <nav id="nav" aria-label="게임 목록"></nav>
+  <section class="note" aria-live="polite">
+    <div class="nhead">
+      <h2 id="ntitle"></h2><small id="nunit"></small>
+      <div class="tools"><button class="btn" id="edit" hidden>✏️ 고치기</button></div>
+    </div>
+    <div class="body" id="nbody"></div>
+    <div id="editor" hidden>
+      <textarea id="ta" aria-label="노트 내용"></textarea>
+      <p class="help">쓰는 법: 줄 맨 앞에 <b>-</b> 를 쓰면 목록, <b>##</b> 를 쓰면 소제목, <b>**굵게**</b> 처럼 별표 두 개로 감싸면 굵은 글씨가 돼요.</p>
+      <div class="erow">
+        <button class="btn" id="reset">처음 내용으로</button>
+        <button class="btn" id="cancel">취소</button>
+        <button class="btn main" id="save">저장</button>
+      </div>
+    </div>
+    <p class="state" id="state"></p>
+  </section>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var URL_=window.SHEET_URL||"",DEF=window.NOTE_DEFAULTS||{},SERVER={},serverOk=false,pin="",cur=0;
+var AREAS={};(window.CURRICULUM||[]).forEach(function(g){g.areas.forEach(function(a){AREAS[a.no]=a})});
+var games=(window.GAMES||[]).slice().sort(function(a,b){return a.no-b.no});
+
+function local(g){try{return localStorage.getItem("mig|note|"+g)}catch(e){return null}}
+function setLocal(g,t){try{if(t===null)localStorage.removeItem("mig|note|"+g);else localStorage.setItem("mig|note|"+g,t)}catch(e){}}
+// 보여 줄 내용: 구글 시트 > 이 기기에만 저장된 것 > 처음 내용
+function textOf(g){if(SERVER[g]!==undefined)return SERVER[g];var l=local(g);if(l!==null)return l;return DEF[g]||""}
+
+function esc(s){return s.replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function inline(s){return esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}
+function render(t){
+  if(!t.trim())return '<p class="empty">아직 정리한 개념이 없어요.'+(pin?" 「✏️ 고치기」를 눌러 적어 보세요.":" 선생님 코드로 편집을 켜면 적을 수 있어요.")+'</p>';
+  var html="",list=false;
+  t.split("\n").forEach(function(line){
+    var l=line.replace(/\s+$/,"");
+    var m=/^\s*[-*•]\s+(.*)$/.exec(l);
+    if(m){if(!list){html+="<ul>";list=true}html+="<li>"+inline(m[1])+"</li>";return}
+    if(list){html+="</ul>";list=false}
+    if(/^##\s*/.test(l))html+="<h3>"+inline(l.replace(/^#+\s*/,""))+"</h3>";
+    else if(l.trim())html+="<p>"+inline(l)+"</p>";
+  });
+  if(list)html+="</ul>";
+  return html;
+}
+
+function drawNav(){
+  var nav=$("nav");nav.innerHTML="";
+  games.forEach(function(g){
+    var b=document.createElement("button");b.type="button";b.setAttribute("aria-current",String(g.no===cur));
+    var has=textOf(g.no).trim()!=="";
+    b.innerHTML="<b></b><small></small>"+(has?"<i>● 정리 있음</i>":"");
+    b.querySelector("b").textContent=g.no+". "+g.title;
+    var a=AREAS[g.area];b.querySelector("small").textContent=a?a.no+". "+a.title:"";
+    b.onclick=function(){if(!$("editor").hidden&&!confirm("고치던 내용을 저장하지 않고 다른 게임으로 갈까요?"))return;pick(g.no)};
+    nav.appendChild(b);
+  });
+}
+function pick(no){
+  cur=no;try{history.replaceState(null,"","#g"+no)}catch(e){}
+  var g=games.filter(function(x){return x.no===no})[0];if(!g)return;
+  var a=AREAS[g.area];
+  $("ntitle").textContent=g.title;
+  $("nunit").textContent=a?a.no+". "+a.title+" · "+(a.units[g.unit-1]||""):"";
+  $("editor").hidden=true;$("nbody").hidden=false;$("edit").hidden=!pin;
+  $("nbody").innerHTML=render(textOf(no));
+  var where=SERVER[no]!==undefined?"":local(no)!==null?"이 기기에만 저장된 내용이에요 (구글 시트에 아직 저장되지 않았어요).":"";
+  state(where,where?"bad":"");
+  drawNav();
+}
+function state(t,c){var s=$("state");s.textContent=t;s.className="state"+(c?" "+c:"")}
+
+/* ---------- 편집 ---------- */
+$("pinform").onsubmit=function(e){
+  e.preventDefault();
+  if($("pin").value.trim()!=="1218"){state("선생님 코드가 달라요.","bad");return}
+  pin="1218";$("pinform").hidden=true;$("editon").hidden=false;pick(cur);
+};
+$("edit").onclick=function(){$("ta").value=textOf(cur);$("editor").hidden=false;$("nbody").hidden=true;$("edit").hidden=true;$("ta").focus();state("","")};
+$("cancel").onclick=function(){pick(cur)};
+$("reset").onclick=function(){if(confirm("처음 내용으로 바꿀까요? (저장을 눌러야 바뀌어요)"))$("ta").value=DEF[cur]||""};
+$("save").onclick=function(){
+  var g=cur,t=$("ta").value;
+  $("save").disabled=true;state("저장하는 중…","");
+  var done=function(ok,msg){$("save").disabled=false;if(ok){SERVER[g]=t;setLocal(g,null)}else setLocal(g,t);pick(g);state(msg,ok?"good":"bad")};
+  if(!URL_){done(false,"구글 시트 주소가 없어서 이 기기에만 저장했어요.");return}
+  fetch(URL_,{method:"POST",body:JSON.stringify({game:"note",pin:"1207",g:g,text:t}),redirect:"follow"})
+    .then(function(r){return r.json()})
+    .then(function(j){
+      if(j.ok&&j.saved)done(true,"✓ 저장했어요. 다른 기기에서도 이 내용이 보여요.");
+      else done(false,j.error==="pin"?"선생님 코드가 맞지 않아 이 기기에만 저장했어요.":"구글 서버가 노트를 아직 모르는 버전이라 이 기기에만 저장했어요. Apps Script를 새 버전으로 다시 배포해 주세요.");
+    })
+    .catch(function(){done(false,"인터넷 연결 문제로 이 기기에만 저장했어요.")});
+};
+
+/* ---------- 글자 크기 ---------- */
+var fs=19;try{fs=+localStorage.getItem("mig|note|fs")||19}catch(e){}
+function setFs(v){fs=Math.max(15,Math.min(34,v));document.documentElement.style.setProperty("--fs",fs+"px");try{localStorage.setItem("mig|note|fs",fs)}catch(e){}}
+$("bigger").onclick=function(){setFs(fs+2)};$("smaller").onclick=function(){setFs(fs-2)};setFs(fs);
+
+/* ---------- 시작 ---------- */
+var start=+(location.hash.replace("#g",""))||0;
+if(!games.some(function(g){return g.no===start}))start=(games.filter(function(g){return (DEF[g.no]||"").trim()})[0]||games[0]||{}).no;
+pick(start);
+if(URL_)fetch(URL_+"?view=notes&_="+Date.now(),{redirect:"follow"}).then(function(r){return r.json()}).then(function(j){
+  if(j.ok&&j.notes){serverOk=true;SERVER={};for(var k in j.notes)SERVER[+k]=j.notes[k];if($("editor").hidden)pick(cur);else drawNav()}
+}).catch(function(){});
+})();
+</script>
+</body>
+</html>

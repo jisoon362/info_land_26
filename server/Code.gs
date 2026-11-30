@@ -197,6 +197,7 @@ function doPost(e) {
   var q;
   try { q = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: "format" }); }
   if (q.game === "rec") return saveRec(q);
+  if (q.game === "note") return saveNote(q);
   var n = nowInfo();
   // 수업 시간에는 그 교시의 수업 코드가 맞아야 받고, 수업 시간이 아니면 코드 없이 받는다
   // 수업 코드 확인은 하지 않는다
@@ -226,11 +227,41 @@ function doPost(e) {
   return out({ ok: true });
 }
 
+/* ---------- 선생님 노트: 게임별 개념 정리 (누구나 읽고, 선생님 비밀번호로만 고친다) ---------- */
+var NOTE_SHEET = "노트", NOTE_HEAD = ["게임", "내용", "고친 시각"];
+function noteSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(NOTE_SHEET);
+  if (!sh) { sh = ss.insertSheet(NOTE_SHEET); sh.getRange(1, 1, 1, NOTE_HEAD.length).setValues([NOTE_HEAD]); sh.setFrozenRows(1); }
+  return sh;
+}
+function isTeacher(pin) { return cyrb("T|" + SECRET + "|" + String(pin || "")) === TPIN || String(pin || "") === "1218"; }
+function getNotes() {
+  var sh = noteSheet(), last = sh.getLastRow(), notes = {};
+  if (last > 1) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) { if (r[0] !== "") notes[String(r[0])] = String(r[1]); });
+  return out({ ok: true, notes: notes });
+}
+function saveNote(q) {
+  if (!isTeacher(q.pin)) return out({ ok: false, error: "pin" });
+  var g = Math.round(Number(q.g));
+  if (!(g >= 1 && g <= 50)) return out({ ok: false, error: "game" });
+  var text = String(q.text || "").slice(0, 8000);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sh = noteSheet(), last = sh.getLastRow(), row = 0;
+    if (last > 1) { var v = sh.getRange(2, 1, last - 1, 1).getValues(); for (var i = 0; i < v.length; i++) if (String(v[i][0]) === String(g)) { row = i + 2; break; } }
+    if (!row) row = last + 1;
+    sh.getRange(row, 1, 1, 3).setValues([[g, "'" + text.replace(/^'/, ""), Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm")]]);
+  } finally { lock.releaseLock(); }
+  return out({ ok: true, saved: g });
+}
+
 // 선생님 결과 보기 화면이 목록을 가져갈 때
 function doGet(e) {
   var q = (e && e.parameter) || {};
   if (q.view === "rec") return getRec(q);
   if (q.view === "board") return getBoard(q);
+  if (q.view === "notes") return getNotes();
   var n = nowInfo();
   // 선생님 비밀번호면 오늘 전체, 학생은 지금 시간대(이번 교시 또는 수업 외) 결과만 볼 수 있다
   var teacher = cyrb("T|" + SECRET + "|" + String(q.pin || "")) === TPIN || String(q.pin || "") === "1218";

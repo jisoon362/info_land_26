@@ -387,10 +387,10 @@ function finish(){
     window.RECORDS.submit(GAME_NO,ev,me,sc,S.wrong).then(function(d){
       if(ev!==recEv())return;
       $("rkbox2").innerHTML="";showWR(d);
-      var parts=[];
-      if(d.roomRank)parts.push("이번 시간 "+d.roomRank+"위");
-      if(d.weekRank===1)parts.push("세계 신기록 1위");
-      var el=$("r-rank");el.hidden=!parts.length;el.textContent=me+"님 축하합니다! "+parts.join(", ");
+      var msg=me+"님 축하합니다!",any=false;
+      if(d.roomRank){msg+=" 이번 시간 "+d.roomRank+"위입니다.";any=true}
+      if(d.weekRank===1){msg+=" 🌏 세계 신기록 "+d.weekRank+"위!";any=true}   // 이번 주 가장 잘한 사람일 때만 덧붙임
+      var el=$("r-rank");el.hidden=!any;el.textContent=msg;
     }).catch(function(e){$("rkbox2").innerHTML='<p class="dim">'+window.RECORDS.message(e)+'</p>'});
   }
 }

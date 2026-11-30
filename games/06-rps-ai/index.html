@@ -151,6 +151,54 @@ p{margin:0}
 .tip b{color:var(--ai)}
 @media (max-width:640px){.panels{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.shake .face{animation:none}.bars .bar i{transition:none}}
+
+/* 단계 고르기 */
+.stages{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 10px;border-radius:16px;border:3px solid var(--line);background:var(--bg);text-align:center}
+.stg:hover:not(:disabled){border-color:var(--c)}
+.stg:disabled{opacity:.55;cursor:default}
+.stg .robot{width:84px;height:84px}
+.stg>div{display:flex;flex-direction:column;gap:3px;align-items:center}
+.stg b{font-size:18px;font-weight:800}
+.stg em{font-style:normal;font-size:13px;font-weight:700;color:var(--c)}
+.stg small{font-size:13px;color:var(--dim);min-height:2.6em}
+.stg .st{font-size:13px;font-weight:700;color:var(--ok)}
+@media (max-width:600px){.stages{grid-template-columns:1fr}.stg{flex-direction:row;text-align:left;gap:12px}.stg>div{flex:1;align-items:flex-start}}
+
+/* 진행 표시 */
+.stagebar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;border-radius:12px;background:var(--cell);font-weight:700}
+.stagebar .goal{font-size:14px;color:var(--dim);font-weight:600}
+.dots{display:flex;gap:4px}
+.dots i{width:14px;height:14px;border-radius:50%;background:var(--line)}
+.dots i.me{background:var(--me)}.dots i.ai{background:var(--ai)}.dots i.draw{background:var(--draw)}
+
+/* 로봇 캐릭터 */
+.robotbox{display:flex;align-items:center;gap:10px}
+.robot{width:96px;height:96px;flex:none;--rc:#e11d48}
+.robot svg{width:100%;height:100%;overflow:visible}
+.robot .face-g>g{display:none}
+.robot[data-m="idle"] .m-idle,.robot[data-m="think"] .m-think,.robot[data-m="win"] .m-win,.robot[data-m="lose"] .m-lose,.robot[data-m="draw"] .m-draw{display:block}
+.robot[data-m="idle"] svg{animation:bob 2.4s ease-in-out infinite}
+.robot[data-m="think"] svg{animation:bob 1s ease-in-out infinite}
+.robot[data-m="win"] svg{animation:hop .6s ease-out 2}
+.robot[data-m="lose"] svg{animation:wob .5s ease-in-out 2}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes hop{40%{transform:translateY(-14px) scale(1.06)}}
+@keyframes wob{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@media (prefers-reduced-motion:reduce){.robot svg{animation:none!important}}
+.bubble{position:relative;flex:1;border:2px solid var(--ai);border-radius:14px;background:var(--aibg);padding:8px 12px;font-size:15px;font-weight:700;min-height:48px;display:flex;align-items:center}
+.bubble:before{content:"";position:absolute;left:-9px;top:50%;margin-top:-8px;border:8px solid transparent;border-right-color:var(--ai);border-left:0}
+
+/* 결과 창 */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.5);display:grid;place-items:center;padding:16px;z-index:10;overflow:auto}
+.result{width:min(100%,540px);background:var(--bg);border-radius:18px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;box-shadow:0 20px 50px rgba(15,23,42,.3)}
+.result .robot{width:110px;height:110px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0;width:100%}
+.stats div{background:var(--cell);border-radius:10px;padding:8px}
+.stats dt{font-size:13px;color:var(--dim)}
+.stats dd{margin:0;font-size:24px;font-weight:800}
+.facts{width:100%;margin:0;padding:12px 16px 12px 32px;border-radius:12px;background:var(--note);font-size:15px;text-align:left}
+.facts li{margin:3px 0}
 </style>
 </head>
 <body>
@@ -165,12 +213,13 @@ p{margin:0}
   <section class="screen" id="s-intro">
     <div class="hero" aria-hidden="true">✊✌️🖐️</div>
     <h2>몇 번부터 인공지능이 이기기 시작할까?</h2>
-    <p class="dim">AI는 네가 낸 손을 모두 기억해요. 기억이 쌓일수록 너의 버릇을 찾아내서 다음 손을 예측해요.</p>
-    <button class="btn main big" id="go">대결 시작</button>
+    <p class="dim">AI는 네가 낸 손을 기억해요. 기억이 쌓일수록 너의 버릇을 찾아내서 다음 손을 예측해요. 로봇 3단계를 차례로 클리어해 보세요!</p>
+    <div class="stages" id="stages"></div>
   </section>
 
   <!-- 대결 -->
   <section class="screen" id="s-play" hidden>
+    <div class="stagebar"><span id="sb-name"></span><span class="dots" id="sb-dots" aria-hidden="true"></span><span class="goal" id="sb-goal"></span></div>
     <div class="board">
       <div class="side me"><small>나</small><b id="sc-me">0</b></div>
       <div class="mid"><b id="sc-round">0판</b>비김 <span id="sc-draw">0</span></div>
@@ -178,7 +227,6 @@ p{margin:0}
     </div>
 
     <p class="verdict" id="verdict" aria-live="polite">내가 낼 것은?</p>
-    <p class="verdict" id="lead" aria-live="polite"></p>
 
     <div class="duel">
       <!-- 나 -->
@@ -195,7 +243,8 @@ p{margin:0}
       <div class="vs">VS</div>
       <!-- AI -->
       <div class="col aicol">
-        <div class="hand ai" id="h-ai"><div class="face" id="f-ai">🤖</div><span>AI</span></div>
+        <div class="robotbox"><div class="robot" id="robot" data-m="idle"></div><div class="bubble" id="lead" aria-live="polite"></div></div>
+        <div class="hand ai" id="h-ai"><div class="face" id="f-ai">❔</div><span>AI</span></div>
         <div class="think" id="think">
           <h3>🤖 AI의 생각</h3>
           <div class="pred" id="pred"></div>
@@ -204,7 +253,7 @@ p{margin:0}
         </div>
       </div>
     </div>
-    <div class="row"><button class="btn" id="reset">처음부터 다시</button></div>
+    <div class="row"><button class="btn" id="reset">단계 선택으로</button></div>
 
     <p class="tip" id="tip" hidden></p>
 
@@ -222,6 +271,21 @@ p{margin:0}
     </div>
   </section>
 </main>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="result" role="dialog" aria-modal="true" aria-labelledby="ov-title">
+    <div class="robot" id="ov-robot" data-m="idle"></div>
+    <h2 id="ov-title"></h2>
+    <p class="dim" id="ov-sub"></p>
+    <dl class="stats" id="ov-stats"></dl>
+    <ul class="facts" id="ov-facts"></ul>
+    <div class="row">
+      <button class="btn main big" id="ov-next" hidden>다음 단계 ▶</button>
+      <button class="btn big" id="ov-retry">다시 도전</button>
+      <button class="btn big" id="ov-menu">단계 선택</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (function(){
@@ -251,9 +315,10 @@ function predictAll(){
   return out;
 }
 function choose(){
-  var preds=predictAll(),best=null;
-  if(H.length>=4){
+  var preds=predictAll(),best=null,allowed=STAGES[S.stage-1].models;
+  if(H.length>=4&&allowed.length){
     Object.keys(preds).forEach(function(id){
+      if(allowed.indexOf(id)<0)return;
       var s=SCORE[id]+(id==="after2"?.05:id==="after1"?.03:id==="result"?.02:0);
       if(!best||s>best.s)best={id:id,s:s};
     });
@@ -268,8 +333,22 @@ function learn(me,plan){
   MODELS.forEach(function(M){var k=M.ctx();if(k!==null)counts(M.id,k)[me]++});
 }
 
+/* ---------- 단계 ---------- */
+var ALL=["freq","after1","after2","result"];
+var STAGES=[
+  {n:1,name:"비트",tag:"무작위 로봇",desc:"아무 생각 없이 손을 내요.",rounds:10,models:[],c:"#16a34a",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a}},
+  {n:2,name:"바이트",tag:"버릇 읽는 로봇",desc:"자주 낸 손과 직전 손 다음을 기억해요.",rounds:10,models:["freq","after1"],c:"#f59e0b",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a}},
+  {n:3,name:"알파",tag:"학습 로봇",desc:"여러 버릇을 모두 배우고, 잘 맞히는 방법을 골라요.",rounds:15,models:ALL,c:"#e11d48",goal:"AI보다 더 많이 이기기",ok:function(m,a){return m>a}}
+];
+var KEY="mig|g6|cleared";
+function cleared(){try{return +localStorage.getItem(KEY)||0}catch(e){return 0}}
+function saveCleared(n){try{if(n>cleared())localStorage.setItem(KEY,String(n))}catch(e){}}
+var ROBOT='<svg viewBox="0 0 120 120" aria-hidden="true"><line x1="60" y1="14" x2="60" y2="28" stroke="currentColor" stroke-width="4"/><circle cx="60" cy="11" r="6" fill="var(--rc)"/><rect x="8" y="52" width="10" height="24" rx="5" fill="var(--rc)"/><rect x="102" y="52" width="10" height="24" rx="5" fill="var(--rc)"/><rect x="18" y="28" width="84" height="72" rx="20" fill="var(--rc)"/><rect x="28" y="40" width="64" height="48" rx="12" fill="#fff"/><g class="face-g" stroke="#0f172a" stroke-width="5" stroke-linecap="round" fill="none"><g class="m-idle"><circle cx="46" cy="61" r="6" fill="#0f172a" stroke="none"/><circle cx="74" cy="61" r="6" fill="#0f172a" stroke="none"/><path d="M47 76 Q60 85 73 76"/></g><g class="m-think"><circle cx="50" cy="56" r="6" fill="#0f172a" stroke="none"/><circle cx="78" cy="56" r="6" fill="#0f172a" stroke="none"/><path d="M50 77 H72"/></g><g class="m-win"><path d="M38 64 Q46 52 54 64"/><path d="M66 64 Q74 52 82 64"/><path d="M44 74 Q60 94 76 74 Z" fill="#0f172a"/></g><g class="m-lose"><path d="M40 53 L52 65 M52 53 L40 65"/><path d="M68 53 L80 65 M80 53 L68 65"/><path d="M47 82 Q60 72 73 82"/></g><g class="m-draw"><circle cx="46" cy="61" r="6" fill="#0f172a" stroke="none"/><circle cx="74" cy="61" r="6" fill="#0f172a" stroke="none"/><path d="M48 78 H72"/></g></g></svg>';
+function robotIn(node,color,mood){node.innerHTML=ROBOT;node.style.setProperty("--rc",color);node.setAttribute("data-m",mood||"idle")}
+function mood(m){$("robot").setAttribute("data-m",m)}
+
 /* ---------- 진행 ---------- */
-var S={me:0,ai:0,draw:0,busy:false,randUsed:0,aiWins:[]};
+var S={stage:1,round:0,me:0,ai:0,draw:0,busy:false,randUsed:0,aiWins:[],firstAi:0,rnd:[0,0],man:[0,0],dots:[]};
 function show(id){["s-intro","s-play"].forEach(function(s){$(s).hidden=s!==id});window.scrollTo(0,0)}
 function play(me,byRandom){
   if(S.busy)return;S.busy=true;
@@ -279,6 +358,7 @@ function play(me,byRandom){
   $("f-me").textContent="✊";$("f-ai").textContent="✊";
   ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("win","shake");void $(id).offsetWidth;$(id).classList.add("shake")});
   $("verdict").className="verdict";$("verdict").textContent="가위, 바위, 보!";
+  mood("think");
 
   var wait=matchMedia("(prefers-reduced-motion: reduce)").matches?50:520;
   setTimeout(function(){
@@ -288,6 +368,10 @@ function play(me,byRandom){
     if(byRandom)S.randUsed++;
     if(r===1)S.me++;else if(r===-1)S.ai++;else S.draw++;
     S.aiWins.push(r===-1?1:0);
+    S.round++;S.dots.push(r===1?"me":r===-1?"ai":"draw");
+    var grp=byRandom?S.rnd:S.man;grp[0]++;if(r===-1)grp[1]++;
+    if(r===-1&&!S.firstAi)S.firstAi=S.round;
+    mood(r===-1?"win":r===1?"lose":"draw");
     $("f-me").textContent=EMO[me];$("f-ai").textContent=EMO[plan.ai];
     ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("shake")});
     if(r===1)$("h-me").classList.add("win");else if(r===-1)$("h-ai").classList.add("win");
@@ -295,6 +379,7 @@ function play(me,byRandom){
     v.className="verdict "+(r===1?"me":r===-1?"ai":"draw");
     v.textContent=r===1?"내가 이겼다! 🎉":r===-1?"AI가 이겼다! 🤖":"비겼다!";
     drawLead();drawBoard();drawThink(plan,me);drawChart();drawMem();drawTip();
+    if(S.round>=STAGES[S.stage-1].rounds){setTimeout(endStage,1300);return}   // 단계 끝: 버튼은 잠긴 채 결과 창으로
     for(var i=0;i<btns.length;i++)btns[i].disabled=false;
     S.busy=false;
     clearTimeout(S.waitT);S.waitT=setTimeout(function(){if(!S.busy)waiting(true)},1200);   // 결과를 잠깐 보여 준 뒤 다시 고르라고 알린다
@@ -310,18 +395,26 @@ function waiting(on){
   $("picks").classList.toggle("wait",on);$("pickme").classList.toggle("off",!on);$("h-me").classList.toggle("ready",on);
 }
 function drawBoard(){
+  var cfg=STAGES[S.stage-1];
   $("sc-me").textContent=S.me;$("sc-ai").textContent=S.ai;$("sc-draw").textContent=S.draw;
-  var r=$("sc-round");r.innerHTML=H.length+"<small>판</small>";
-  if(H.length){r.classList.remove("pop");void r.offsetWidth;r.classList.add("pop")}
+  var r=$("sc-round");r.innerHTML=S.round+"<small>/ "+cfg.rounds+"판</small>";
+  if(S.round){r.classList.remove("pop");void r.offsetWidth;r.classList.add("pop")}
+  var d="";for(var i=0;i<cfg.rounds;i++)d+='<i class="'+(S.dots[i]||"")+'"></i>';
+  $("sb-dots").innerHTML=d;
 }
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function drawThink(plan,me){
   var box=$("think");box.hidden=false;
   var pred=$("pred");pred.innerHTML="";
   if(plan.guess===null){
-    pred.appendChild(el("span","","🤖 AI: 아직 너를 잘 몰라서 일단 아무거나 냈어."));
     $("bars").innerHTML="";
-    $("why").textContent="하지만 몇 판만 더 하면 너의 버릇을 찾아내 이겨주지!";
+    if(!STAGES[S.stage-1].models.length){
+      pred.appendChild(el("span","","🤖 AI: 나는 무작위로 내는 로봇이야. 아무거나 냈어!"));
+      $("why").textContent="내 손은 너와 상관없이 정해져요. 이길 수 있는 건 운뿐이죠!";
+    }else{
+      pred.appendChild(el("span","","🤖 AI: 아직 너를 잘 몰라서 일단 아무거나 냈어."));
+      $("why").textContent="하지만 몇 판만 더 하면 너의 버릇을 찾아내 이겨주지!";
+    }
     return;
   }
   var pct=Math.round(plan.p[plan.guess]*100);
@@ -377,37 +470,76 @@ function drawMem(){
   t.innerHTML=h;
 }
 function drawTip(){
-  var tip=$("tip"),n=H.length,rate=n?S.ai/n:0;
-  if(n===10||n===20){tip.hidden=false;tip.innerHTML="지금까지 AI 승률은 <b>"+Math.round(rate*100)+"%</b>예요. 그래프가 점선(33%)보다 위로 올라가고 있나요?";return}
-  if(n>=30&&S.randUsed===0){tip.hidden=false;tip.innerHTML="이제 <b>🎲 무작위로 내기</b> 버튼으로 20판을 해 보세요. AI가 계속 이길 수 있을까요?";return}
-  if(S.randUsed>=20){
-    var recent=S.aiWins.slice(-20),w=recent.reduce(function(a,b){return a+b},0);
-    tip.hidden=false;tip.innerHTML="무작위로 낸 최근 20판에서 AI 승률은 <b>"+Math.round(w/20*100)+"%</b>예요. 버릇(패턴)이 없는 데이터에서는 AI도 배울 것이 없어요!";return;
+  var tip=$("tip");
+  if(S.stage>=2&&S.rnd[0]>=5){
+    tip.hidden=false;tip.innerHTML="🎲 무작위로 낸 "+S.rnd[0]+"판 중 AI가 이긴 건 <b>"+S.rnd[1]+"판</b>이에요. 규칙이 없으면 AI도 배울 게 없어요!";return;
   }
+  if(S.stage>=2&&S.randUsed===0&&S.round===5){
+    tip.hidden=false;tip.innerHTML="AI를 이기기 어렵다면 <b>🎲 무작위로 내기</b>를 써 보세요. AI는 버릇을 읽을 수 없을 거예요.";return;
+  }
+  tip.hidden=true;
 }
-function reset(){
-  H=[];TABLE={};SCORE={freq:0,after1:0,after2:0,result:0};
-  S={me:0,ai:0,draw:0,busy:false,randUsed:0,aiWins:[]};$("lead").textContent="";
-  $("f-me").textContent="❔";$("f-ai").textContent="🤖";
+function startStage(n,keep){
+  var cfg=STAGES[n-1];
+  if(!keep){H=[];TABLE={};SCORE={freq:0,after1:0,after2:0,result:0};S.aiWins=[];S.randUsed=0}   // 처음 도전하면 AI는 기억을 지운다
+  S={stage:n,round:0,me:0,ai:0,draw:0,busy:false,randUsed:S.randUsed,aiWins:S.aiWins,firstAi:0,rnd:[0,0],man:[0,0],dots:[]};
+  var btns=document.querySelectorAll(".pick,#rand");for(var i=0;i<btns.length;i++)btns[i].disabled=false;
+  $("overlay").hidden=true;
+  robotIn($("robot"),cfg.c,"idle");
+  $("lead").textContent=cfg.name+": "+cfg.desc;
+  $("sb-name").textContent=n+"단계 · "+cfg.name+" ("+cfg.tag+")";
+  $("sb-goal").textContent="목표: "+cfg.goal;
+  $("f-me").textContent="❔";$("f-ai").textContent="❔";
   ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("win","shake")});
   $("verdict").className="verdict";$("verdict").textContent="내가 낼 것은?";
   clearTimeout(S.waitT);waiting(true);
-
   $("tip").hidden=true;
   $("pred").innerHTML="";$("pred").appendChild(el("span","","네가 내면 AI의 생각을 보여 줄게요."));
   $("bars").innerHTML="";$("why").textContent="AI는 네가 고르기 전에 이미 손을 정해 두었어요.";
   drawBoard();drawChart();drawMem();
+  show("s-play");
+}
+function endStage(){
+  var cfg=STAGES[S.stage-1],ok=cfg.ok(S.me,S.ai),last=ok&&S.stage===STAGES.length;
+  if(ok)saveCleared(S.stage);
+  robotIn($("ov-robot"),cfg.c,ok?"lose":"win");   // 로봇이 졌으면 놀란 표정, 이겼으면 웃는 표정
+  $("ov-title").textContent=last?"🏆 모든 단계 클리어!":ok?"🎉 "+S.stage+"단계 클리어!":"아쉬워요! 다시 도전해 볼까요?";
+  $("ov-sub").textContent=ok?(last?"최고의 로봇 알파까지 이겼어요!":cfg.name+"를 이겼어요. 다음 로봇은 더 똑똑해요."):cfg.name+"가 이겼어요. 목표는 '"+cfg.goal+"'였어요.";
+  var st=$("ov-stats");st.innerHTML="";
+  [["내가 이김",S.me],["AI가 이김",S.ai],["비김",S.draw]].forEach(function(x){var d=el("div"),dt=el("dt","",x[0]),dd=el("dd","",x[1]);d.appendChild(dt);d.appendChild(dd);st.appendChild(d)});
+  var f=$("ov-facts");f.innerHTML="";
+  f.appendChild(el("li","",S.firstAi?"AI가 처음 이긴 판: "+S.firstAi+"번째":"AI는 한 판도 이기지 못했어요!"));
+  if(S.man[0])f.appendChild(el("li","","직접 고른 "+S.man[0]+"판 중 AI가 이긴 판: "+S.man[1]+"판 ("+Math.round(S.man[1]/S.man[0]*100)+"%)"));
+  if(S.rnd[0])f.appendChild(el("li","","🎲 무작위로 낸 "+S.rnd[0]+"판 중 AI가 이긴 판: "+S.rnd[1]+"판 ("+Math.round(S.rnd[1]/S.rnd[0]*100)+"%)"));
+  if(last)f.appendChild(el("li","","AI는 데이터가 쌓일수록 패턴을 학습해요. 하지만 패턴이 없는 무작위 데이터는 학습할 수 없어요."));
+  $("ov-next").hidden=!(ok&&S.stage<STAGES.length);
+  $("overlay").hidden=false;(ok&&S.stage<STAGES.length?$("ov-next"):$("ov-retry")).focus();
+}
+function drawStages(){
+  var box=$("stages"),c=cleared();box.innerHTML="";
+  STAGES.forEach(function(g){
+    var locked=g.n>c+1,b=document.createElement("button");b.className="stg";b.style.setProperty("--c",g.c);b.disabled=locked;
+    var rb=el("div");robotIn(rb,g.c,locked?"draw":"idle");rb.className="robot";
+    var t=el("div");
+    t.appendChild(el("em","",g.n+"단계"));t.appendChild(el("b","",g.name));t.appendChild(el("small","",g.tag+" · "+g.desc));
+    t.appendChild(el("span","st",locked?"🔒 앞 단계를 먼저 클리어하세요":g.n<=c?"✅ 클리어":"도전!"));
+    b.appendChild(rb);b.appendChild(t);
+    b.onclick=function(){startStage(g.n,false)};
+    box.appendChild(b);
+  });
 }
 
 $("picks").onclick=function(e){var b=e.target.closest(".pick");if(b)play(+b.getAttribute("data-m"),false)};
 $("rand").onclick=function(){play(rnd3(),true)};
-$("reset").onclick=reset;
-$("go").onclick=function(){reset();show("s-play")};
+$("reset").onclick=function(){clearTimeout(S.waitT);drawStages();show("s-intro")};
+$("ov-retry").onclick=function(){startStage(S.stage,true)};
+$("ov-next").onclick=function(){startStage(S.stage+1,true)};
+$("ov-menu").onclick=function(){$("overlay").hidden=true;drawStages();show("s-intro")};
 document.addEventListener("keydown",function(e){
-  if($("s-play").hidden||e.repeat)return;
+  if($("s-play").hidden||!$("overlay").hidden||e.repeat)return;
   var k={"1":1,"2":0,"3":2}[e.key];if(k!=null)play(k,false);
 });
-reset();
+drawStages();
 })();
 </script>
 <script>window.CLASSCODE.mountGate(6);</script>

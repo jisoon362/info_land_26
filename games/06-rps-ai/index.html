@@ -167,7 +167,7 @@ p{margin:0}
 
 /* 진행 표시 */
 .stagebar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;border-radius:12px;background:var(--cell);font-weight:700}
-.stagebar .goal{font-size:14px;color:var(--dim);font-weight:600}
+.stagebar .goal{font-size:16px;color:var(--ink);font-weight:800;padding:3px 12px;border-radius:999px;background:var(--note);border:2px solid var(--gold)}
 .dots{display:flex;gap:4px}
 .dots i{width:14px;height:14px;border-radius:50%;background:var(--line)}
 .dots i.me{background:var(--me)}.dots i.ai{background:var(--ai)}.dots i.draw{background:var(--draw)}
@@ -246,8 +246,7 @@ p{margin:0}
         <div class="robotbox"><div class="robot" id="robot" data-m="idle"></div><div class="bubble" id="lead" aria-live="polite"></div></div>
         <div class="hand ai" id="h-ai"><div class="face" id="f-ai">❔</div><span>AI</span></div>
         <div class="think" id="think">
-          <h3>🤖 AI의 생각</h3>
-          <div class="pred" id="pred"></div>
+                    <div class="pred" id="pred"></div>
           <p class="why" id="why"></p>
           <div class="bars" id="bars"></div>
         </div>
@@ -410,7 +409,7 @@ function drawThink(plan,me){
     $("bars").innerHTML="";
     if(!STAGES[S.stage-1].models.length){
       pred.appendChild(el("span","","🤖 AI: 나는 무작위로 내는 로봇이야. 아무거나 냈어!"));
-      $("why").textContent="내 손은 너와 상관없이 정해져요. 이길 수 있는 건 운뿐이죠!";
+      $("why").textContent="내가 내는 손은 너와 상관없이 정해져요. 지금 이길 수 있는 건 오직 운뿐이죠!";
     }else{
       pred.appendChild(el("span","","🤖 AI: 아직 너를 잘 몰라서 일단 아무거나 냈어."));
       $("why").textContent="하지만 몇 판만 더 하면 너의 버릇을 찾아내 이겨주지!";
@@ -488,7 +487,7 @@ function startStage(n,keep){
   robotIn($("robot"),cfg.c,"idle");
   $("lead").textContent=cfg.name+": "+cfg.desc;
   $("sb-name").textContent=n+"단계 · "+cfg.name+" ("+cfg.tag+")";
-  $("sb-goal").textContent="목표: "+cfg.goal;
+  $("sb-goal").innerHTML="🎯 목표: <b>"+cfg.goal+"</b>";
   $("f-me").textContent="❔";$("f-ai").textContent="❔";
   ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("win","shake")});
   $("verdict").className="verdict";$("verdict").textContent="내가 낼 것은?";

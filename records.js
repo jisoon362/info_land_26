@@ -1,5 +1,5 @@
 /* 시간 기록 게임의 신기록판 (공용)
-   세계 신기록: 이번 학기 전체 기록을 닉네임별 최고 기록으로 줄 세운다 (반·시간대 구분 없음)
+   이번 주 세계 신기록(월~일)과 학기 세계 신기록: 전체 기록을 닉네임별 최고 기록으로 줄 세운다 (반·시간대 구분 없음)
    기록은 config.js의 구글 시트(Apps Script)에 모인다. 수업 코드와는 따로 동작한다. */
 (function(){
   "use strict";
@@ -37,7 +37,10 @@
       });
       return h+'</ol></section>';
     }
-    box.innerHTML=list("🌏 세계 신기록 <small>("+semName(data.sem)+")</small>",data.world,"이번 학기 첫 기록에 도전해 보세요!");
+    var h="";
+    if(data.week)h+=list("🌏 이번 주 세계 신기록 <small>(월~일)</small>",data.week,"이번 주 첫 기록에 도전해 보세요!");
+    box.innerHTML=h+list("🏆 학기 세계 신기록 <small>("+semName(data.sem)+")</small>",data.world,"이번 학기 첫 기록에 도전해 보세요!");
+    box.style.gridTemplateColumns=data.week&&box.clientWidth>520?"1fr 1fr":"";
   }
   function message(err){
     var m=String(err&&err.message||err);

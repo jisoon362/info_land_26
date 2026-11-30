@@ -69,7 +69,7 @@ function clean(v, max) {
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
-/* ---------- 시간 기록 게임의 신기록 (1번 문제해결 카드옮기기, 5번 순발력 디.아.블로, 7번 이진법 게임) ----------
+/* ---------- 시간 기록 게임의 신기록 (이번 주 세계 신기록 = 월~일 기록 중 1등) (1번 문제해결 카드옮기기, 5번 순발력 디.아.블로, 7번 이진법 게임) ----------
    우리 교실 신기록: 같은 날, 같은 수업 시간대(같은 수업 코드)에 낸 기록 중 1등
    세계 신기록: 이번 학기(3.1~8.1 / 8.2~다음 해 2.1) 동안 모든 기록 중 1등 */
 var REC_SHEET = "기록";
@@ -94,7 +94,8 @@ function recSheet() {
   return sh;
 }
 // 1번은 1000분의 1초(ms), 5번은 1000만분의 1초 단위, 7번은 1000분의 1초(ms)로 받는다
-function recRule(g) { return g === 1 ? { min: 300, max: 1800000 } : g === 5 ? { min: 0, max: 600000000 } : g === 7 ? { min: 1000, max: 600000 } : null; }
+function recRule(g) { return g === 1 ? { min: 300, max: 1800000 } : g === 5 ? { min: 0, max: 600000000 } : g === 7 ? { min: 1000, max: 10600000 } : null; }
+// 7번은 제한 시간 안에 못 끝내면 (못 푼 문제 수)×1000000 + 걸린 ms 로 보낸다 → 많이 푼 사람이 앞, 같으면 빠른 사람이 앞
 // 닉네임마다 가장 좋은 기록 하나만 남겨 빠른 순으로 줄 세운다
 function bestList(rows) {
   var best = {};
@@ -104,8 +105,14 @@ function bestList(rows) {
   return list;
 }
 function rankOf(list, nick, t, m) { var r = 1; list.forEach(function (x) { if (x.nick !== nick && (x.t < t || (x.t === t && x.m < m))) r++; }); return r; }
+// 월요일부터 일요일까지를 한 주로 센다 ("d2026-11-30" 같은 날짜 글자에서)
+function weekOf(day) {
+  var p = String(day).replace(/^d/, "").split("-");
+  if (p.length !== 3) return -1;
+  return Math.floor((Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000) + 3) / 7);
+}
 function recLists(info, g, ev) {
-  var sh = recSheet(), last = sh.getLastRow(), room = [], world = [];
+  var sh = recSheet(), last = sh.getLastRow(), room = [], world = [], week = [], wk = weekOf(info.day);
   if (last > 1) {
     var v = sh.getRange(2, 1, last - 1, REC_HEAD.length).getValues();
     for (var i = 0; i < v.length; i++) {
@@ -114,12 +121,13 @@ function recLists(info, g, ev) {
       var item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0 };
       world.push(item);
       if (String(r[1]) === info.day && Number(r[3]) === info.slot) room.push(item);
+      if (weekOf(r[1]) === wk) week.push(item);
     }
   }
-  return { room: bestList(room), world: bestList(world) };
+  return { room: bestList(room), world: bestList(world), week: bestList(week) };
 }
 function recOut(info, L, extra) {
-  var o = { ok: true, rec: true, sem: info.sem, slot: info.slot, room: L.room.slice(0, 10), world: L.world.slice(0, 10), roomCount: L.room.length, worldCount: L.world.length };
+  var o = { ok: true, rec: true, sem: info.sem, slot: info.slot, room: L.room.slice(0, 10), world: L.world.slice(0, 10), week: (L.week || []).slice(0, 10), roomCount: L.room.length, worldCount: L.world.length };
   for (var k in extra) o[k] = extra[k];
   return out(o);
 }
@@ -138,7 +146,7 @@ function saveRec(q) {
     sh.getRange(sh.getLastRow() + 1, 1, 1, REC_HEAD.length).setValues([[info.time, info.day, info.sem, info.slot, g, ev, nick, t, m]]);
     var L = recLists(info, g, ev);
     CacheService.getScriptCache().remove(["rec", g, ev, info.day, info.slot].join("|"));
-    return recOut(info, L, { roomRank: rankOf(L.room, nick, t, m), worldRank: rankOf(L.world, nick, t, m) });
+    return recOut(info, L, { roomRank: rankOf(L.room, nick, t, m), worldRank: rankOf(L.world, nick, t, m), weekRank: rankOf(L.week, nick, t, m) });
   } finally { lock.releaseLock(); }
 }
 function getRec(q) {
@@ -146,8 +154,33 @@ function getRec(q) {
   if (!recRule(g) || !/^[a-z]+-[0-9]{1,2}$/.test(ev)) return out({ ok: false, error: "event" });
   var info = recInfo(), key = ["rec", g, ev, info.day, info.slot].join("|"), cache = CacheService.getScriptCache(), hit = cache.get(key);
   var L = hit ? JSON.parse(hit) : recLists(info, g, ev);
-  if (!hit) cache.put(key, JSON.stringify({ room: L.room.slice(0, 50), world: L.world.slice(0, 50) }), 15);
+  if (!hit) cache.put(key, JSON.stringify({ room: L.room.slice(0, 50), world: L.world.slice(0, 50), week: L.week.slice(0, 50) }), 15);
   return recOut(info, L, {});
+}
+// 선생님 게시판: 한 게임의 모든 종목에 대해 「이번 시간 랭킹」과 「이번 주 세계 신기록」을 한 번에 돌려준다
+// slot 을 주면 오늘의 그 시간대를 본다 (-1 = 수업 시간 밖)
+function getBoard(q) {
+  var g = Math.round(Number(q.g));
+  if (!recRule(g)) return out({ ok: false, error: "game" });
+  var info = recInfo(), slot = q.slot === undefined || q.slot === "" ? info.slot : Math.round(Number(q.slot));
+  var wk = weekOf(info.day), sh = recSheet(), last = sh.getLastRow(), ev = {};
+  if (last > 1) {
+    var v = sh.getRange(2, 1, last - 1, REC_HEAD.length).getValues();
+    for (var i = 0; i < v.length; i++) {
+      var r = v[i];
+      if (Number(r[4]) !== g || weekOf(r[1]) !== wk) continue;
+      var k = String(r[5]), item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0 };
+      if (!ev[k]) ev[k] = { room: [], week: [], tries: 0 };
+      ev[k].week.push(item);
+      if (String(r[1]) === info.day && Number(r[3]) === slot) { ev[k].room.push(item); ev[k].tries++; }
+    }
+  }
+  var res = {};
+  Object.keys(ev).forEach(function (k) {
+    var room = bestList(ev[k].room);
+    res[k] = { room: room.slice(0, 30), roomCount: room.length, tries: ev[k].tries, week: bestList(ev[k].week).slice(0, 5) };
+  });
+  return out({ ok: true, board: true, now: info.slot, slot: slot, events: res });
 }
 
 // 학생 태블릿이 결과를 보낼 때
@@ -188,6 +221,7 @@ function doPost(e) {
 function doGet(e) {
   var q = (e && e.parameter) || {};
   if (q.view === "rec") return getRec(q);
+  if (q.view === "board") return getBoard(q);
   var n = nowInfo();
   // 선생님 비밀번호면 오늘 전체, 학생은 지금 시간대(이번 교시 또는 수업 외) 결과만 볼 수 있다
   var teacher = cyrb("T|" + SECRET + "|" + String(q.pin || "")) === TPIN || String(q.pin || "") === "1218";

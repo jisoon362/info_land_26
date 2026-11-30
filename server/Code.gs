@@ -94,7 +94,8 @@ function recSheet() {
   return sh;
 }
 // 1번은 1000분의 1초(ms), 5번은 1000만분의 1초 단위, 7번은 1000분의 1초(ms)로 받는다
-function recRule(g) { return g === 1 ? { min: 300, max: 1800000 } : g === 5 ? { min: 0, max: 600000000 } : g === 7 ? { min: 1000, max: 10600000 } : null; }
+function recRule(g) { return g === 1 ? { min: 300, max: 1800000 } : g === 5 ? { min: 0, max: 600000000 } : g === 7 ? { min: 1000, max: 10600000 } : g === 9 ? { min: 1000, max: 1800000 } : null; }
+// 9번 로봇 미로 코딩: 걸린 ms, m = 사용한 블록 수
 // 7번은 제한 시간 안에 못 끝내면 (못 푼 문제 수)×1000000 + 걸린 ms 로 보낸다 → 많이 푼 사람이 앞, 같으면 빠른 사람이 앞
 // 닉네임마다 가장 좋은 기록 하나만 남겨 빠른 순으로 줄 세운다
 function bestList(rows) {

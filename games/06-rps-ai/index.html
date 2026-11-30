@@ -132,6 +132,13 @@ p{margin:0}
 .why b{color:var(--ai)}
 .why b.aha{color:var(--ink);font-weight:800;margin-right:4px}
 
+.badge{min-height:34px;padding:2px 16px;border-radius:999px;font-size:20px;font-weight:800;line-height:1.5;visibility:hidden}
+.badge.show{visibility:visible}
+.badge.win{color:#fff}
+.hand.me .badge.win{background:var(--me)}
+.hand.ai .badge.win{background:var(--ai)}
+.badge.lose{color:var(--dim);background:var(--cell)}
+.badge.draw{color:var(--draw);border:2px solid var(--line)}
 /* 이긴 쪽은 또렷하게, 진 쪽은 흐리게 (한눈에 승패 알기) */
 .side,.hand .face,.hand span{transition:opacity .25s,transform .25s,box-shadow .25s,filter .25s,background .25s}
 #s-play[data-res="me"] .side.ai,#s-play[data-res="me"] .hand.ai{opacity:.35;filter:saturate(.35)}
@@ -179,7 +186,8 @@ p{margin:0}
 @media (max-width:600px){.stages{grid-template-columns:1fr}.stg{flex-direction:row;text-align:left;gap:12px}.stg>div{flex:1;align-items:flex-start}}
 
 /* 진행 표시 */
-.stagebar{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 14px;border-radius:12px;background:var(--cell);font-weight:700}
+.stagebar{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:12px;background:var(--cell);font-weight:700}
+#sb-name{font-size:clamp(30px,6vw,42px);font-weight:800;line-height:1.1}
 .stagebar .goal{font-size:16px;color:var(--ink);font-weight:800;padding:3px 12px;border-radius:999px;background:var(--note);border:2px solid var(--gold)}
 .dots{display:flex;gap:4px}
 .dots i{width:14px;height:14px;border-radius:50%;background:var(--line)}
@@ -245,7 +253,7 @@ p{margin:0}
 
   <!-- 대결 -->
   <section class="screen" id="s-play" hidden>
-    <div class="stagebar"><span id="sb-name"></span><span class="dots" id="sb-dots" aria-hidden="true"></span><span class="goal" id="sb-goal"></span></div>
+    <div class="stagebar"><span id="sb-name"></span><span class="dots" id="sb-dots" aria-hidden="true"></span></div>
     <div class="board">
       <div class="side me"><small>나</small><b id="sc-me">0</b></div>
       <div class="mid"><b id="sc-round">0판</b>비김 <span id="sc-draw">0</span></div>
@@ -257,7 +265,7 @@ p{margin:0}
     <div class="duel">
       <!-- 나 -->
       <div class="col mecol">
-        <div class="hand me ready" id="h-me"><div class="face" id="f-me">❔</div><span>나</span></div>
+        <div class="hand me ready" id="h-me"><b class="badge" id="bd-me"></b><div class="face" id="f-me">❔</div><span>나</span></div>
         <p class="pickme" id="pickme">👇 하나를 골라 줘!</p>
         <div class="picks wait" id="picks">
           <button class="pick" data-m="1"><i>✌️</i><b>가위</b></button>
@@ -270,7 +278,7 @@ p{margin:0}
       <!-- AI -->
       <div class="col aicol">
         <div class="robotbox"><div class="robot" id="robot" data-m="idle"></div><div class="bubble" id="lead" aria-live="polite"></div></div>
-        <div class="hand ai" id="h-ai"><div class="face" id="f-ai">❔</div><span>AI</span></div>
+        <div class="hand ai" id="h-ai"><b class="badge" id="bd-ai"></b><div class="face" id="f-ai">❔</div><span>AI</span></div>
         <div class="think" id="think">
                     <div class="pred" id="pred"></div>
           <p class="why" id="why"></p>
@@ -383,7 +391,7 @@ function play(me,byRandom){
   var plan=choose();      // AI는 내가 고르기 전에 이미 정했다
   var btns=document.querySelectorAll(".pick,#rand");for(var i=0;i<btns.length;i++)btns[i].disabled=true;
   waiting(false);
-  $("s-play").removeAttribute("data-res");
+  $("s-play").removeAttribute("data-res");clearBadges();
   $("f-me").textContent="✊";$("f-ai").textContent="✊";
   ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("win","shake");void $(id).offsetWidth;$(id).classList.add("shake")});
   $("verdict").className="verdict";$("verdict").textContent="가위, 바위, 보!";
@@ -405,9 +413,10 @@ function play(me,byRandom){
     $("f-me").textContent=EMO[me];$("f-ai").textContent=EMO[plan.ai];
     ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("shake")});
     if(r===1)$("h-me").classList.add("win");else if(r===-1)$("h-ai").classList.add("win");
+    setBadge("bd-me",r===1?"win":r===-1?"lose":"draw",r===1?"승리! 🎉":r===-1?"패배":"비김");
+    setBadge("bd-ai",r===-1?"win":r===1?"lose":"draw",r===-1?"승리! 🤖":r===1?"패배":"비김");
     var v=$("verdict");
-    v.className="verdict "+(r===1?"me":r===-1?"ai":"draw");
-    v.textContent=r===1?"내가 이겼다! 🎉":r===-1?"AI가 이겼다! 🤖":"비겼다!";
+    v.className="verdict";v.textContent="";   // 승패는 동그라미 위 표시로 보여 준다
     drawLead();drawBoard();drawThink(plan,me);drawChart();drawMem();drawTip();
     if(S.round>=STAGES[S.stage-1].rounds){setTimeout(endStage,1300);return}   // 단계 끝: 버튼은 잠긴 채 결과 창으로
     for(var i=0;i<btns.length;i++)btns[i].disabled=false;
@@ -421,6 +430,8 @@ function drawLead(){
   var d=S.me-S.ai,el2=$("lead");
   el2.textContent=d>=2?"아직은 AI가 지고 있어 😎":d>=-1?"비등비등하네! AI가 너를 이기려고 해 🤖":"AI가 앞서고 있어! 버릇을 읽힌 걸까? 😮";
 }
+function setBadge(id,cls,txt){var b=$(id);b.className="badge show "+cls;b.textContent=txt}
+function clearBadges(){["bd-me","bd-ai"].forEach(function(id){$(id).className="badge";$(id).textContent=""})}
 function waiting(on){
   $("picks").classList.toggle("wait",on);$("pickme").classList.toggle("off",!on);$("h-me").classList.toggle("ready",on);
 }
@@ -520,11 +531,10 @@ function startStage(n,keep){
   S={stage:n,round:0,me:0,ai:0,draw:0,busy:false,randUsed:S.randUsed,aiWins:S.aiWins,firstAi:0,rnd:[0,0],man:[0,0],dots:[]};
   var btns=document.querySelectorAll(".pick,#rand");for(var i=0;i<btns.length;i++)btns[i].disabled=false;
   $("overlay").hidden=true;
-  $("s-play").removeAttribute("data-res");$("think").classList.remove("vivid");
+  $("s-play").removeAttribute("data-res");clearBadges();$("think").classList.remove("vivid");
   robotIn($("robot"),cfg.c,"idle",cfg.n);
   $("lead").textContent=cfg.name+": "+cfg.desc;
-  $("sb-name").textContent=n+"단계 · "+cfg.name+" ("+cfg.tag+")";
-  $("sb-goal").innerHTML="🎯 목표: <b>"+cfg.goal+"</b>";
+  $("sb-name").textContent=n+"단계";
   $("f-me").textContent="❔";$("f-ai").textContent="❔";
   ["h-me","h-ai"].forEach(function(id){$(id).classList.remove("win","shake")});
   $("verdict").className="verdict";$("verdict").textContent="내가 낼 것은?";

@@ -226,6 +226,15 @@ p{margin:0}
 /* 결과 창 */
 .overlay{position:fixed;inset:0;background:rgba(15,23,42,.5);display:grid;place-items:center;padding:16px;z-index:10;overflow:auto}
 .result{width:min(100%,540px);background:var(--bg);border-radius:18px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;box-shadow:0 20px 50px rgba(15,23,42,.3)}
+.quiz{width:100%;border:3px solid var(--me);border-radius:16px;padding:14px;background:var(--mebg);display:flex;flex-direction:column;gap:10px}
+.quiz .qt{margin:0;font-size:14px;font-weight:800;color:var(--me)}
+.quiz .qs{margin:0;font-size:18px;font-weight:700;text-align:left}
+.quiz .qs u{display:inline-block;min-width:3.2em;text-align:center;text-decoration:none;border-bottom:3px solid var(--me);color:var(--me);font-weight:800}
+.quiz .qb{padding:10px 20px;border-radius:12px;border:3px solid var(--line);background:var(--bg);font-size:20px;font-weight:800}
+.quiz .qb:hover:not(:disabled){border-color:var(--me)}
+.quiz .qb.no{border-color:var(--ai);color:var(--ai);opacity:.6}
+.quiz .qb.yes{border-color:var(--ok);background:var(--ok);color:#fff}
+.quiz .qm{margin:0;font-weight:700;min-height:1.5em}
 .result .robot{width:110px;height:110px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0;width:100%}
 .stats div{background:var(--cell);border-radius:10px;padding:8px}
@@ -312,6 +321,12 @@ p{margin:0}
     <p class="dim" id="ov-sub"></p>
     <dl class="stats" id="ov-stats"></dl>
     <ul class="facts" id="ov-facts"></ul>
+    <div class="quiz" id="ov-quiz" hidden>
+      <p class="qt">💡 개념 퀴즈 · 맞혀야 다음 단계로 갈 수 있어요</p>
+      <p class="qs" id="qs"></p>
+      <div class="row" id="qc"></div>
+      <p class="qm" id="qm" aria-live="polite"></p>
+    </div>
     <div class="row">
       <button class="btn main big" id="ov-next" hidden>다음 단계 ▶</button>
       <button class="btn big" id="ov-retry">다시 도전</button>
@@ -371,9 +386,9 @@ function learn(me,plan){
 /* ---------- 단계 ---------- */
 var ALL=["freq","after1","after2","result"];
 var STAGES=[
-  {n:1,name:"비트",tag:"무작위 로봇",desc:"아무 생각 없이 손을 내요.",rounds:10,models:[],follow:1,c:"#16a34a",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a}},
-  {n:2,name:"니블",tag:"초보 학습 로봇",desc:"자주 낸 손과 직전 손 다음을 기억해요. 가끔 헷갈려요.",rounds:10,models:["freq","after1"],follow:.75,c:"#ca8a04",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a}},
-  {n:3,name:"바이트",tag:"중급 학습 로봇",desc:"이기고 진 다음의 버릇까지 읽어요. 가끔만 헷갈려요.",rounds:12,models:["freq","after1","result"],follow:.9,c:"#ea580c",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a}},
+  {n:1,name:"비트",tag:"무작위 로봇",desc:"아무 생각 없이 손을 내요.",rounds:10,models:[],follow:1,c:"#16a34a",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"학습",text:"내가 낸 손 기록을 보고 내 버릇을 배워서, 판이 늘수록 AI가 이기기 시작해요.",why:"데이터를 보고 배우는 것을 학습이라고 해요."}},
+  {n:2,name:"니블",tag:"초보 학습 로봇",desc:"자주 낸 손과 직전 손 다음을 기억해요. 가끔 헷갈려요.",rounds:10,models:["freq","after1"],follow:.75,c:"#ca8a04",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"추론",text:"내가 바위 다음에 보를 자주 냈다는 걸 근거로 이번 손을 짐작하고, 그 손을 이기는 손을 내요.",why:"아는 것을 근거로 다음을 짐작하는 것을 추론이라고 해요."}},
+  {n:3,name:"바이트",tag:"중급 학습 로봇",desc:"이기고 진 다음의 버릇까지 읽어요. 가끔만 헷갈려요.",rounds:12,models:["freq","after1","result"],follow:.9,c:"#ea580c",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"생성",text:"AI가 이번에 낼 손을 스스로 정해서 새로 만들어 내요.",why:"새로운 결과를 만들어 내는 것을 생성이라고 해요."}},
   {n:4,name:"알파",tag:"학습 로봇",desc:"여러 버릇을 모두 배우고, 잘 맞히는 방법을 골라요.",rounds:15,models:ALL,follow:1,c:"#b91c1c",goal:"AI보다 더 많이 이기기",ok:function(m,a){return m>a}}
 ];
 var KEY="mig|g6|cleared";
@@ -547,7 +562,7 @@ function startStage(n,keep){
 }
 function endStage(){
   var cfg=STAGES[S.stage-1],ok=cfg.ok(S.me,S.ai),last=ok&&S.stage===STAGES.length;
-  if(ok)saveCleared(S.stage);
+  if(ok&&!cfg.q)saveCleared(S.stage);   // 퀴즈가 있는 단계는 퀴즈를 맞혀야 클리어로 친다
   robotIn($("ov-robot"),cfg.c,ok?"lose":"win",cfg.n);   // 로봇이 졌으면 놀란 표정, 이겼으면 웃는 표정
   $("ov-title").textContent=last?"🏆 모든 단계 클리어!":ok?"🎉 "+S.stage+"단계 클리어!":"아쉬워요! 다시 도전해 볼까요?";
   $("ov-sub").textContent=ok?(last?"최고의 로봇 알파까지 이겼어요!":cfg.name+"를 이겼어요. 다음 로봇은 더 똑똑해요."):cfg.name+"가 이겼어요. 목표는 '"+cfg.goal+"'였어요.";
@@ -558,8 +573,28 @@ function endStage(){
   if(S.man[0])f.appendChild(el("li","","직접 고른 "+S.man[0]+"판 중 AI가 이긴 판: "+S.man[1]+"판 ("+Math.round(S.man[1]/S.man[0]*100)+"%)"));
   if(S.rnd[0])f.appendChild(el("li","","🎲 무작위로 낸 "+S.rnd[0]+"판 중 AI가 이긴 판: "+S.rnd[1]+"판 ("+Math.round(S.rnd[1]/S.rnd[0]*100)+"%)"));
   if(last)f.appendChild(el("li","","AI는 데이터가 쌓일수록 패턴을 학습해요. 하지만 패턴이 없는 무작위 데이터는 학습할 수 없어요."));
-  $("ov-next").hidden=!(ok&&S.stage<STAGES.length);
+  $("ov-next").hidden=!(ok&&S.stage<STAGES.length&&!cfg.q);
+  if(ok&&cfg.q)showQuiz(cfg);else $("ov-quiz").hidden=true;
   $("overlay").hidden=false;(ok&&S.stage<STAGES.length?$("ov-next"):$("ov-retry")).focus();
+}
+function showQuiz(cfg){
+  var q=cfg.q,box=$("ov-quiz"),qs=$("qs"),qc=$("qc"),qm=$("qm");
+  function sentence(word){qs.innerHTML="";var u=el("u","",word||"?");qs.appendChild(document.createTextNode("("));qs.appendChild(u);qs.appendChild(document.createTextNode("): "+q.text))}
+  sentence();qc.innerHTML="";qm.textContent="";qm.style.color="";box.hidden=false;
+  ["학습","추론","생성"].sort(function(){return Math.random()-.5}).forEach(function(w){
+    var b=el("button","qb",w);
+    b.onclick=function(){
+      if(w===q.ans){
+        b.classList.add("yes");[].forEach.call(qc.children,function(x){x.disabled=true});
+        sentence(w);qm.style.color="var(--ok)";qm.textContent="⭕ 정답! "+q.why;
+        saveCleared(cfg.n);
+        if(cfg.n<STAGES.length){$("ov-next").hidden=false;$("ov-next").focus()}
+      }else{
+        b.classList.add("no");b.disabled=true;qm.style.color="var(--ai)";qm.textContent="❌ 아쉬워요! 문장을 다시 읽고 골라 보세요.";
+      }
+    };
+    qc.appendChild(b);
+  });
 }
 function drawStages(){
   var box=$("stages"),c=cleared();box.innerHTML="";

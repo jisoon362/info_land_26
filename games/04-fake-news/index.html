@@ -76,6 +76,8 @@ p{margin:6px 0}
 .fb.ok{background:var(--real-bg)} .fb.no{background:var(--phish-bg)}
 .fb h3{margin:0 0 4px;font-size:17px}
 .tip{margin-top:8px;font-size:14px;color:var(--sub)}
+.fb .tip{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--card);border:3px solid var(--brand);color:var(--ink);font-size:20px;font-weight:800;text-align:center;word-break:keep-all}
+.fb .tip em{font-style:normal;color:var(--brand)}
 .gain{margin-top:12px;display:flex;align-items:baseline;justify-content:center;gap:6px;padding:10px;border-radius:12px;background:var(--card);border:3px solid var(--ok);color:var(--ok);font-size:20px;font-weight:800}
 .gain b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
 .gain.zero{border-color:var(--line);color:var(--sub)}
@@ -204,7 +206,6 @@ p{margin:6px 0}
       <div class="msg" id="msg"></div>
 
       <div id="step1">
-        <div class="q">이 카드는 무엇일까요?</div>
         <div class="choices">
           <button class="ans real" data-v="real">진짜<small>믿을 만함</small></button>
           <button class="ans fake" data-v="fake">가짜<small>허위·과장</small></button>
@@ -394,13 +395,7 @@ ans:"phish",kind:"피싱",sit:"시간 압박을 주며 링크에서 비밀번호
  ans:"real",
  evs:[["발표 기관이 분명하고 직접 확인할 수 있는 최신 예보 채널이 있어요.",1],["비가 온다는 내용은 늘 맞아요.",0],["퍼센트(%)가 나오면 항상 믿을 수 있어요.",0]],
  why:"발표 기관과 확인 채널이 분명해요.",
- tip:"날씨는 올라온 시간도 확인!"},
-{src:"🖼️ SNS 사진 게시물",
- msg:"어제 ○○시 대홍수 현장 사진입니다!!\n[사진: 출처 불명 / 확대해 보니 간판 글자가 깨져 있고, 사람 손가락이 6개로 보임]",
- ans:"fake",
- evs:[["출처 불명이고, 글자가 깨지거나 손가락이 이상한 것은 AI 생성 이미지의 흔한 흔적이에요.",1],["사진이라서 거짓일 리 없어요.",0],["'!!'가 많아서 중요한 일 같아요.",0]],
- why:"글자 깨짐, 손가락 6개 = AI 의심!",
- tip:"사진도 출처부터 검색!"}
+ tip:"날씨는 올라온 시간도 확인!"}
 ];
 
 const $=id=>document.getElementById(id);
@@ -642,7 +637,7 @@ $("revealBtn").onclick=()=>{
   const q=QUESTIONS[order[idx]];
   [...$("evList").children].forEach((c,i)=>{if(curList[i].good){c.classList.add("good");if(!c.querySelector(".mark"))mark(c,true)}});
   const fb=$("fb"); fb.className="fb ok";
-  fb.innerHTML=`<h3>정답은 「${LABEL[q.ans]}」 🎯</h3><div><b>${q.why}</b></div>${phNote(q)?`<div class="phnote">🚨 ${phNote(q)}</div>`:""}<div class="tip">👉 ${q.tip}</div>`;
+  fb.innerHTML=`<h3>정답은 「${LABEL[q.ans]}」 🎯</h3><div><b>${q.why}</b></div>${phNote(q)?`<div class="phnote">🚨 ${phNote(q)}</div>`:""}<div class="tip">👉 <em>이제부터</em> ${q.tip}</div>`;
   fb.classList.remove("hide");
   $("teamCtl").classList.add("hide");
   showNext();
@@ -703,7 +698,7 @@ function chooseEv(btn,e,box){
   fb.className="fb "+(right&&e.good?"ok":"no");
   const pt=(right?1:0)+(e.good?1:0);
   fb.innerHTML=`<h3>${right?"정답! 🎯":"앗, 아니에요! ❌ 정답은 「"+LABEL[q.ans]+"」"}</h3>`+
-    `<div><b>${q.why}</b></div>`+(phNote(q)?`<div class="phnote">🚨 ${phNote(q)}</div>`:"")+`<div class="tip">👉 ${q.tip}</div>`+
+    `<div><b>${q.why}</b></div>`+(phNote(q)?`<div class="phnote">🚨 ${phNote(q)}</div>`:"")+`<div class="tip">👉 <em>이제부터</em> ${q.tip}</div>`+
     `<div class="gain${pt===0?" zero":""}">경험치 <b>+${pt}</b>${pt===2?" 완벽!":""}</div>`;
   fb.classList.remove("hide");
   showNext();

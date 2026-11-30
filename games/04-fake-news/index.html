@@ -86,7 +86,7 @@ p{margin:6px 0}
 .tip{margin-top:8px;font-size:14px;color:var(--sub)}
 .fb .tip{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--card);border:3px solid var(--brand);color:var(--ink);font-size:20px;font-weight:800;text-align:center;word-break:keep-all}
 .fb .tip em{font-style:normal;color:var(--brand)}
-.gain{margin-top:12px;display:flex;align-items:baseline;justify-content:center;gap:6px;padding:10px;border-radius:12px;background:var(--card);border:3px solid var(--ok);color:var(--ok);font-size:20px;font-weight:800}
+.gain{margin-top:12px;display:flex;align-items:baseline;justify-content:center;gap:6px;padding:10px;border-radius:12px;background:var(--card);border:3px solid var(--ink);color:var(--ink);font-size:20px;font-weight:800}
 .gain b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
 .gain.zero{border-color:var(--line);color:var(--sub)}
 .score{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:14px 0}
@@ -179,7 +179,7 @@ p{margin:6px 0}
   <section id="start" class="card">
     <h2>진짜일까, 가짜일까, 어떤 사이버 피해일까?</h2>
     <p><b>과연 탐정은 진짜와 가짜, 그리고 여러 사이버 피해를 구별해낼 수 있을까?</b></p>
-    <p class="muted">맞힐 때마다 내 탐정이 경험치를 얻어 승급해요. 틀려도 한 번 더 고를 기회가 있어요!</p>
+    <p class="muted">맞힐 때마다 내 탐정이 탐정 점수를 얻어 승급해요. 틀려도 한 번 더 고를 기회가 있어요!</p>
     <div class="legend" id="legend"></div>
     <div id="maker">
       <div class="q">내 탐정 만들기</div>
@@ -714,7 +714,7 @@ $("revealBtn").onclick=()=>{
   const q=QUESTIONS[order[idx]];
   [...$("evList").children].forEach((c,i)=>{if(curList[i].good){c.classList.add("good");if(!c.querySelector(".mark"))mark(c,true)}});
   const fb=$("fb"); fb.className="fb ok";
-  fb.innerHTML=`<h3>정답은 「${LABEL[q.ans]}」 🎯</h3><div><b>${q.why}</b></div>${phNote(q)?`<div class="phnote">🚨 ${phNote(q)}</div>`:""}<div class="tip">👉 <em>이제부터</em> ${q.tip}</div>`;
+  fb.innerHTML=`<h3>정답은 「${LABEL[q.ans]}」</h3><div><b>${q.why}</b></div>${phNote(q)?`<div class="phnote">🚨 ${phNote(q)}</div>`:""}<div class="tip">👉 <em>이제부터</em> ${q.tip}</div>`;
   fb.classList.remove("hide");
   $("teamCtl").classList.add("hide");
   showNext();
@@ -769,9 +769,9 @@ function chooseEv(btn,e,box){
   const fb=$("fb");
   fb.className="fb "+(right&&e.good?"ok":"no");
   const pt=(right?1:0)+(e.good?1:0);
-  fb.innerHTML=`<h3>${right?"정답! 🎯":"앗, 아니에요! ❌ 정답은 「"+LABEL[q.ans]+"」"}</h3>`+
+  fb.innerHTML=`<h3>정답은 「${LABEL[q.ans]}」</h3>`+
     `<div><b>${q.why}</b></div>`+(phNote(q)?`<div class="phnote">🚨 ${phNote(q)}</div>`:"")+`<div class="tip">👉 <em>이제부터</em> ${q.tip}</div>`+
-    `<div class="gain${pt===0?" zero":""}">경험치 <b>+${pt}</b>${pt===2?" 완벽!":""}</div>`;
+    `<div class="gain${pt===0?" zero":""}">탐정 점수 <b>+${pt}</b>${pt===2?" 완벽!":""}</div>`;
   fb.classList.remove("hide");
   showNext();
 }
@@ -802,7 +802,7 @@ function finish(){
     $("endMsg").textContent=`${josa(myName(),"은","는")} 「${RANKS[k]}」${k>=RANKS.length-1?"에 올랐어요! 🏆":k===0?"에 머물렀어요. 다시 도전해 봐요!":"까지 승급했어요!"}`;
     $("finalDet").innerHTML=detective(k,me.color)+`<p class="final-rank">${RANKS[k]}</p>`;
     $("scoreBoard").className="score";
-    $("scoreBoard").innerHTML=`<div><b>경험치 ${xp}</b><span class="muted"> / ${max}</span></div>`;
+    $("scoreBoard").innerHTML=`<div><b>탐정 점수 ${xp}</b><span class="muted"> / ${max}</span></div>`;
   }
 }
 </script>

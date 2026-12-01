@@ -266,7 +266,7 @@ function drawRanks(){
     box.appendChild(el("h4","","이번 시간 랭킹 · "+rankWhen()));
     if(d.room.length)box.appendChild(rankList(d.room,"",d.week[0],k));else box.appendChild(el("p","count","이 시간에는 아직 기록이 없어요."));
     box.appendChild(el("h4","","🌏 이번 주 세계 신기록 (월~일, 모든 반)"));
-    box.appendChild(rankList(d.week.slice(0,3),"week",null,k));
+    box.appendChild(rankList(d.week.slice(0,10),"week",null,k));
     g.appendChild(box);
   });
 }

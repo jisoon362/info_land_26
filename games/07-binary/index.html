@@ -213,12 +213,12 @@ p{margin:0}
 "use strict";
 var $=function(id){return document.getElementById(id)};
 var N_Q=20,GAME_NO=7,BIG=500000;   // 서버 기록 상한(약 1060만)을 넘지 않도록 BIG을 줄였다
-// 종목 이름: 방식(bit/dec) + 제한 시간 글자(d=30초,e=45초,f=60초) + "-" + 칸 수  예) bitc-4
-var LIMITS=[[30,"30초","d"],[45,"45초","e"],[60,"60초","f"]];   // 문제 수가 바뀌어 예전 기록과 섞이지 않게 글자도 새로 씀
+// 종목 이름: 방식(bit/dec) + 제한 시간 글자(d=10초,e=20초,f=30초) + "-" + 칸 수  예) bitc-4
+var LIMITS=[[10,"10초","d"],[20,"20초","e"],[30,"30초","f"]];   // 문제 수가 바뀌어 예전 기록과 섞이지 않게 글자도 새로 씀
 var MODES=[["bit","십진수 → 이진수",'5 → 101<sub>(2)</sub>'],["dec","이진수 → 십진수",'101<sub>(2)</sub> → 5']];
-var S={n:4,mode:"bit",limit:60,q:0,target:0,bits:[],input:"",t0:0,wrong:0,taps:0,running:false,raf:0,last:0,solved:0,timeout:false};
+var S={n:4,mode:"bit",limit:30,q:0,target:0,bits:[],input:"",t0:0,wrong:0,taps:0,running:false,raf:0,last:0,solved:0,timeout:false};
 var NICK_OK=/^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9]{1,6}$/;
-try{var sv=JSON.parse(localStorage.getItem("mig|g7|set2"))||{};if(sv.mode==="dec")S.mode="dec";if([30,45,60].indexOf(sv.limit)>=0)S.limit=sv.limit;if([3,4,5].indexOf(sv.n)>=0)S.n=sv.n}catch(e){}
+try{var sv=JSON.parse(localStorage.getItem("mig|g7|set2"))||{};if(sv.mode==="dec")S.mode="dec";if([10,20,30].indexOf(sv.limit)>=0)S.limit=sv.limit;if([3,4,5].indexOf(sv.n)>=0)S.n=sv.n}catch(e){}
 function saveSet(){try{localStorage.setItem("mig|g7|set2",JSON.stringify({mode:S.mode,limit:S.limit,n:S.n}))}catch(e){}}
 function limLetter(){for(var i=0;i<LIMITS.length;i++)if(LIMITS[i][0]===S.limit)return LIMITS[i][2];return "f"}
 function recEv(n){return S.mode+limLetter()+"-"+(n||S.n)}

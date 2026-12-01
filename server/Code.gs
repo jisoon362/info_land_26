@@ -191,7 +191,7 @@ function getBoard(q) {
   var res = {};
   Object.keys(ev).forEach(function (k) {
     var room = bestList(ev[k].room);
-    res[k] = { room: room.slice(0, 30), roomCount: room.length, tries: ev[k].tries, week: bestList(ev[k].week).slice(0, 5) };
+    res[k] = { room: room.slice(0, 30), roomCount: room.length, tries: ev[k].tries, week: bestList(ev[k].week).slice(0, 10) };
   });
   return out({ ok: true, board: true, now: info.slot, slot: slot, events: res });
 }

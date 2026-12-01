@@ -73,7 +73,7 @@ function clean(v, max) {
    우리 교실 신기록: 같은 날, 같은 수업 시간대(같은 수업 코드)에 낸 기록 중 1등
    세계 신기록: 이번 학기(3.1~8.1 / 8.2~다음 해 2.1) 동안 모든 기록 중 1등 */
 var REC_SHEET = "기록";
-var REC_HEAD = ["받은 시각", "날짜", "학기", "시간대", "게임", "종목", "닉네임", "기록(ms)", "횟수"];
+var REC_HEAD = ["받은 시각", "날짜", "학기", "시간대", "게임", "종목", "닉네임", "기록(ms)", "횟수", "분"];   // 마지막 칸: 하루 중 몇 분(0~1439)에 냈는지
 var REC_SLOTS = [[555,610],[610,665],[720,825],[825,880],[935,1440]];   // classcode.js와 같아야 한다
 
 function recInfo() {
@@ -86,11 +86,12 @@ function recInfo() {
   if ((m > 3 || (m === 3 && dd >= 1)) && (m < 8 || (m === 8 && dd <= 1))) sem = y + "-1";
   else if (m >= 8) sem = y + "-2";
   else sem = (y - 1) + "-2";
-  return { day: "d" + y + "-" + m + "-" + dd, slot: slot, sem: sem, time: Utilities.formatDate(d, TZ, "HH:mm:ss") };
+  return { day: "d" + y + "-" + m + "-" + dd, slot: slot, min: min, sem: sem, time: Utilities.formatDate(d, TZ, "HH:mm:ss") };
 }
 function recSheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(REC_SHEET);
   if (!sh) { sh = ss.insertSheet(REC_SHEET); sh.getRange(1, 1, 1, REC_HEAD.length).setValues([REC_HEAD]); sh.setFrozenRows(1); }
+  else if (sh.getLastColumn() < REC_HEAD.length) sh.getRange(1, 1, 1, REC_HEAD.length).setValues([REC_HEAD]);   // 예전 시트에 새 칸 제목을 더한다
   return sh;
 }
 // 1번은 1000분의 1초(ms), 5번은 1000만분의 1초 단위, 7번은 1000분의 1초(ms)로 받는다
@@ -120,6 +121,8 @@ function semOf(day) {
   if ((m > 3 || (m === 3 && dd >= 1)) && (m < 8 || (m === 8 && dd <= 1))) return y + "-1";
   return m >= 8 ? y + "-2" : (y - 1) + "-2";
 }
+// 수업 시간 밖의 「이번 시간」은 최근 30분 기록만 (아침부터 쌓인 기록이 한꺼번에 뜨지 않게)
+function inWindow(slot, nowMin, at) { return slot !== -1 || (at >= 0 && at <= nowMin && nowMin - at <= 30); }
 function recLists(info, g, ev) {
   var sh = recSheet(), last = sh.getLastRow(), room = [], world = [], week = [], wk = weekOf(info.day);
   if (last > 1) {
@@ -127,9 +130,9 @@ function recLists(info, g, ev) {
     for (var i = 0; i < v.length; i++) {
       var r = v[i];
       if (semOf(r[1]) !== info.sem || Number(r[4]) !== g || String(r[5]) !== ev) continue;
-      var item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0 };
+      var item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0, at: r[9] === "" ? -1 : Number(r[9]) };
       world.push(item);
-      if (String(r[1]) === info.day && Number(r[3]) === info.slot) room.push(item);
+      if (String(r[1]) === info.day && Number(r[3]) === info.slot && inWindow(info.slot, info.min, item.at)) room.push(item);
       if (weekOf(r[1]) === wk) week.push(item);
     }
   }
@@ -152,7 +155,7 @@ function saveRec(q) {
   lock.waitLock(10000);
   try {
     var sh = recSheet();
-    sh.getRange(sh.getLastRow() + 1, 1, 1, REC_HEAD.length).setValues([[info.time, info.day, "'" + info.sem, info.slot, g, ev, nick, t, m]]);
+    sh.getRange(sh.getLastRow() + 1, 1, 1, REC_HEAD.length).setValues([[info.time, info.day, "'" + info.sem, info.slot, g, ev, nick, t, m, info.min]]);
     var L = recLists(info, g, ev);
     CacheService.getScriptCache().remove(["rec", g, ev, info.day, info.slot].join("|"));
     return recOut(info, L, { roomRank: rankOf(L.room, nick, t, m), worldRank: rankOf(L.world, nick, t, m), weekRank: rankOf(L.week, nick, t, m) });
@@ -172,16 +175,17 @@ function getBoard(q) {
   var g = Math.round(Number(q.g));
   if (!recRule(g)) return out({ ok: false, error: "game" });
   var info = recInfo(), slot = q.slot === undefined || q.slot === "" ? info.slot : Math.round(Number(q.slot));
+  var nowOnly = q.slot === undefined || q.slot === "";   // 「지금 시간」 보기일 때만 최근 30분 제한
   var wk = weekOf(info.day), sh = recSheet(), last = sh.getLastRow(), ev = {};
   if (last > 1) {
     var v = sh.getRange(2, 1, last - 1, REC_HEAD.length).getValues();
     for (var i = 0; i < v.length; i++) {
       var r = v[i];
       if (Number(r[4]) !== g || weekOf(r[1]) !== wk) continue;
-      var k = String(r[5]), item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0 };
+      var k = String(r[5]), item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0, at: r[9] === "" ? -1 : Number(r[9]) };
       if (!ev[k]) ev[k] = { room: [], week: [], tries: 0 };
       ev[k].week.push(item);
-      if (String(r[1]) === info.day && Number(r[3]) === slot) { ev[k].room.push(item); ev[k].tries++; }
+      if (String(r[1]) === info.day && Number(r[3]) === slot && (!nowOnly || inWindow(slot, info.min, item.at))) { ev[k].room.push(item); ev[k].tries++; }
     }
   }
   var res = {};

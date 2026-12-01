@@ -174,7 +174,7 @@ p{margin:0}
   <section class="screen" id="s-play" hidden>
     <div class="playhead">
       <button class="btn" id="p-back">◀ 뒤로</button>
-      <p class="goal"><span id="p-no">1</span> / 20 문제</p>
+      <p class="goal"><span id="p-no">1</span> / 12 문제</p>
       <span class="stat" id="p-time">0:30</span>
     </div>
     <div class="target" id="target">0</div>
@@ -192,7 +192,7 @@ p{margin:0}
 
 <div class="overlay" id="overlay" hidden>
   <div class="result" role="dialog" aria-modal="true" aria-labelledby="r-title">
-    <h2 id="r-title">20문제 완료!</h2>
+    <h2 id="r-title">12문제 완료!</h2>
     <div class="hero"><span id="r-hlabel">걸린 시간</span><b id="r-hero">0.00초</b></div>
     <div class="mybest" id="mybest" hidden><span>🏅 개인 최고 기록</span><b id="r-best"></b><small id="r-mynick"></small><em id="r-new" hidden>🎉 신기록 갱신! 🎉</em></div>
     <div class="wbox" id="r-world" hidden><span>🌏 세계 신기록</span><b id="r-wrec"></b><small id="r-wwho"></small></div>
@@ -212,22 +212,22 @@ p{margin:0}
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id)};
-var N_Q=20,GAME_NO=7,BIG=500000;   // 서버 기록 상한(약 1060만)을 넘지 않도록 BIG을 줄였다
-// 종목 이름: 방식(bit/dec) + 제한 시간 글자(d=10초,e=20초,f=30초) + "-" + 칸 수  예) bitc-4
-var LIMITS=[[10,"10초","d"],[20,"20초","e"],[30,"30초","f"]];   // 문제 수가 바뀌어 예전 기록과 섞이지 않게 글자도 새로 씀
+var N_Q=12,GAME_NO=7,BIG=500000;   // 서버 기록 상한(약 1060만)을 넘지 않도록 BIG을 줄였다
+// 종목 이름: 방식(bit/dec) + 제한 시간 글자(g=10초,h=20초,i=30초) + "-" + 칸 수  예) bitc-4
+var LIMITS=[[10,"10초","g"],[20,"20초","h"],[30,"30초","i"]];   // 문제 수가 바뀌어 예전 기록과 섞이지 않게 글자도 새로 씀
 var MODES=[["bit","십진수 → 이진수",'5 → 101<sub>(2)</sub>'],["dec","이진수 → 십진수",'101<sub>(2)</sub> → 5']];
 var S={n:4,mode:"bit",limit:30,q:0,target:0,bits:[],input:"",t0:0,wrong:0,taps:0,running:false,raf:0,last:0,solved:0,timeout:false};
 var NICK_OK=/^[가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9]{1,6}$/;
 try{var sv=JSON.parse(localStorage.getItem("mig|g7|set2"))||{};if(sv.mode==="dec")S.mode="dec";if([10,20,30].indexOf(sv.limit)>=0)S.limit=sv.limit;if([3,4,5].indexOf(sv.n)>=0)S.n=sv.n}catch(e){}
 function saveSet(){try{localStorage.setItem("mig|g7|set2",JSON.stringify({mode:S.mode,limit:S.limit,n:S.n}))}catch(e){}}
-function limLetter(){for(var i=0;i<LIMITS.length;i++)if(LIMITS[i][0]===S.limit)return LIMITS[i][2];return "f"}
+function limLetter(){for(var i=0;i<LIMITS.length;i++)if(LIMITS[i][0]===S.limit)return LIMITS[i][2];return "i"}
 function recEv(n){return S.mode+limLetter()+"-"+(n||S.n)}
 function bestKey(){return "mig|g7|b3|"+$("nick").value.trim()}   // 닉네임마다 따로 저장
 function loadBest(){try{return JSON.parse(localStorage.getItem(bestKey()))||{}}catch(e){return {}}}
 function saveBest(o){try{localStorage.setItem(bestKey(),JSON.stringify(o))}catch(e){}}
 function getNick(){var v=$("nick").value.trim();if(!NICK_OK.test(v))return "";try{localStorage.setItem("mig|g7|nick",v)}catch(e){}return v}
 function fmtT(ms){return (ms/1000).toFixed(2)+"초"}
-// 기록 점수: 20문제를 다 풀면 걸린 ms, 시간이 끝나면 (못 푼 문제 수)×500000 + 제한 시간 ms → 작을수록 좋다
+// 기록 점수: 12문제를 다 풀면 걸린 ms, 시간이 끝나면 (못 푼 문제 수)×500000 + 제한 시간 ms → 작을수록 좋다
 function score(solved,ms){return (N_Q-solved)*BIG+ms}
 function fmtScore(t){var left=Math.floor(t/BIG);return left?(N_Q-left)+"문제":fmtT(t%BIG)}
 function recFmt(t,m){return fmtScore(t)+" · 실수 "+m}
@@ -388,7 +388,7 @@ function finish(){
   var ms=Math.round(S.last),sc=score(S.solved,ms),ev=recEv(),best=loadBest(),b=best[ev];
   var newBest=!b||sc<b.t||(sc===b.t&&S.wrong<b.m);
   if(newBest){best[ev]={t:sc,m:S.wrong};saveBest(best)}
-  $("r-title").textContent=S.timeout?"⏰ 시간 끝!":"🎉 20문제 완료!";
+  $("r-title").textContent=S.timeout?"⏰ 시간 끝!":"🎉 12문제 완료!";
   $("r-hlabel").textContent=S.timeout?"푼 문제":"걸린 시간";
   $("r-hero").textContent=S.timeout?S.solved+" / "+N_Q:fmtT(ms);
   $("r-best").textContent=fmtScore(best[ev].t);$("r-mynick").textContent=getNick()||"";$("r-world").hidden=true;$("r-new").hidden=!newBest;$("mybest").classList.toggle("new",!!newBest);

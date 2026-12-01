@@ -87,6 +87,7 @@ tr.now td{color:var(--blue)}
 .rl.week li{font-size:14px;color:var(--dim)}
 .rl.week li:first-child{color:var(--blue);font-weight:600}
 :root[data-theme="dark"]{--bg:#121815;--line:#2b3831;--ink:#eef3ef;--dim:#9aaba1;--cell:#1c2520;--red:#f26a5f;--blue:#6ea0ff;--ok:#4ade80;--warn:#f87171;--soft:#1c2b45;--note:#2b2817;--cover:rgba(18,24,21,.97);color-scheme:dark}
+.tm{margin-left:8px;color:var(--dim);font-size:12.5px;font-weight:500;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -226,12 +227,20 @@ $("lk-none").onclick=function(){saveLocks([])};
 /* ---------- 진법세계 파파고 랭킹 (이번 시간 + 이번 주 세계 신기록) ---------- */
 var RK={slot:null,busy:false,data:null};
 var EVN={bit:"십진수 → 이진수",dec:"이진수 → 십진수"};
-var LIMN={a:"10초",b:"20초",c:"30초"};
-function fmtRec(t,m,ev){if(/^maze-/.test(ev))return (t/1000).toFixed(2)+"초 · 블록 "+m+"개";var left=Math.floor(t/1000000);return (left?(10-left)+"문제 (시간 끝)":(t%1000000/1000).toFixed(2)+"초")+" · "+(/^(bit|dec)[abc]-/.test(ev)?"실수 "+m:m+"번")}
+var LIMN={a:"10초",b:"20초",c:"30초",d:"10초",e:"20초",f:"30초",g:"10초",h:"20초",i:"30초"};
+// 종목 글자별 (한 판 문제 수, 못 푼 문제 1개의 점수): a~c 10문제, d~f 20문제, g~i 12문제
+function qinfo(ev){var m=/^(?:bit|dec)([a-i])-/.exec(ev);if(!m)return {n:10,big:1000000};return m[1]<"d"?{n:10,big:1000000}:m[1]<"g"?{n:20,big:500000}:{n:12,big:500000}}
+function hm(min){return ("0"+Math.floor(min/60)).slice(-2)+":"+("0"+min%60).slice(-2)}
+function fmtRec(t,m,ev){if(/^maze-/.test(ev))return (t/1000).toFixed(2)+"초 · 블록 "+m+"개";var qi=qinfo(ev),left=Math.floor(t/qi.big);return (left?(qi.n-left)+"문제 (시간 끝)":(t%qi.big/1000).toFixed(2)+"초")+" · "+(/^(bit|dec)[a-i]-/.test(ev)?"실수 "+m:m+"번")}
 function drawRankFilters(){
   var C=window.CLASSCODE,now=C.slot(C.now()),f=$("rfilters");f.innerHTML="";f.appendChild(el("span","","시간"));
   var opts=[[null,"지금 시간"+(now<0?" (수업 밖)":"")]];C.SLOTS.forEach(function(x,i){opts.push([i,C.label(i)])});opts.push([-1,"수업 시간 밖"]);
   opts.forEach(function(o){var b=el("button","chip",o[1]);b.setAttribute("aria-pressed",String(RK.slot===o[0]));b.onclick=function(){RK.slot=o[0];drawRankFilters();loadRanks()};f.appendChild(b)});
+}
+function rankWhen(){
+  var C=window.CLASSCODE,k=new Date(Date.now()+9*3600000),day=(k.getUTCMonth()+1)+"월 "+k.getUTCDate()+"일",s=RK.slot===null?C.slot(C.now()):RK.slot;
+  if(s>=0)return day+" "+C.label(s);
+  return day+(RK.slot===null?" 지금(최근 30분)":" 수업 시간 밖 전체");
 }
 function rankList(rows,cls,weekTop,ev){
   var ol=el("ol","rl"+(cls?" "+cls:""));
@@ -240,19 +249,21 @@ function rankList(rows,cls,weekTop,ev){
     li.appendChild(el("span","",i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1)+"위"));
     var nm=el("span","nm",r.nick);
     if(weekTop&&r.nick===weekTop.nick&&r.t===weekTop.t&&r.m===weekTop.m)nm.appendChild(el("span","wr","🌏 이번 주 세계 신기록"));
-    li.appendChild(nm);li.appendChild(el("b","",fmtRec(r.t,r.m,ev)));ol.appendChild(li);
+    li.appendChild(nm);li.appendChild(el("b","",fmtRec(r.t,r.m,ev)));
+    if(r.at>=0)li.appendChild(el("small","tm","🕒 "+hm(r.at)));
+    ol.appendChild(li);
   });
   return ol;
 }
 function drawRanks(){
   var g=$("rgrid");g.innerHTML="";var ev=(RK.data&&RK.data.events)||{};
-  var keys=Object.keys(ev).filter(function(k){return /^(bit|dec)[abc]?-\d$|^maze-\d$/.test(k)}).sort(function(a,b){return ev[b].roomCount-ev[a].roomCount||(a<b?-1:1)});
-  if(!keys.length){g.appendChild(el("p","empty","이번 주에 들어온 기록이 아직 없어요."));return}
+  var keys=Object.keys(ev).filter(function(k){return ev[k].roomCount>0&&/^(bit|dec)[a-i]?-\d$|^maze-\d$/.test(k)}).sort(function(a,b){return ev[b].roomCount-ev[a].roomCount||(a<b?-1:1)});
+  if(!keys.length){g.appendChild(el("p","empty",rankWhen()+"에는 아직 기록이 없어요."));return}
   keys.forEach(function(k){
-    var d=ev[k],mm=/^(bit|dec)([abc]?)-(\d)$/.exec(k),box=el("div","rpanel");
+    var d=ev[k],mm=/^(bit|dec)([a-i]?)-(\d)$/.exec(k),box=el("div","rpanel");
     var h=el("h3","",mm?"🔢 파파고 · "+EVN[mm[1]]+" · "+mm[3]+(mm[2]?"칸 · "+LIMN[mm[2]]:"자리 (예전 방식)"):"🤖 로봇 미로 · "+k.split("-")[1]+"×"+k.split("-")[1]);
     h.appendChild(el("small","",d.roomCount+"명 · "+d.tries+"판"));box.appendChild(h);
-    box.appendChild(el("h4","","이번 시간 랭킹"));
+    box.appendChild(el("h4","","이번 시간 랭킹 · "+rankWhen()));
     if(d.room.length)box.appendChild(rankList(d.room,"",d.week[0],k));else box.appendChild(el("p","count","이 시간에는 아직 기록이 없어요."));
     box.appendChild(el("h4","","🌏 이번 주 세계 신기록 (월~일, 모든 반)"));
     box.appendChild(rankList(d.week.slice(0,3),"week",null,k));

@@ -414,7 +414,7 @@ var CONCEPT={
 function conceptDone(){var ps=document.querySelectorAll("#concept .pick"),n=0;[].forEach.call(ps,function(p){if(p.classList.contains("done"))n++});return n===ps.length}
 function lockOut(){var ok=conceptDone();$("r-again").disabled=!ok;$("r-pick").disabled=!ok;$("r-lock").hidden=ok;if(ok)$("r-again").focus()}
 function resetConcept(){
-  $("concept").innerHTML=CONCEPT[S.mode];
+  $("concept").innerHTML=CONCEPT[S.mode==="bit"?"dec":"bit"];   // 십진수→이진수 문제에는 이진수 개념, 이진수→십진수 문제에는 십진수 개념
   [].forEach.call(document.querySelectorAll("#concept .pick"),function(p){
     p.classList.remove("done");
     [].forEach.call(p.querySelectorAll("button"),function(b){

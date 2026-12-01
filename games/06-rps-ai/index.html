@@ -323,7 +323,7 @@ p{margin:0}
     <dl class="stats" id="ov-stats"></dl>
     <ul class="facts" id="ov-facts"></ul>
     <div class="quiz" id="ov-quiz" hidden>
-      <p class="qt">💡 개념 퀴즈 · 맞혀야 다음 단계로 갈 수 있어요</p>
+      <p class="qt" id="qt">💡 개념 퀴즈 · 맞혀야 다음 단계로 갈 수 있어요</p>
       <p class="qs" id="qs"></p>
       <div class="row" id="qc"></div>
       <p class="qm" id="qm" aria-live="polite"></p>
@@ -390,7 +390,10 @@ var STAGES=[
   {n:1,name:"비트",tag:"무작위 로봇",desc:"아무 생각 없이 손을 내요.",rounds:10,models:[],follow:1,c:"#16a34a",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"학습",text:"내가 낸 손 기록을 보고 내 버릇을 배워서, 판이 늘수록 AI가 이기기 시작해요.",why:"데이터를 보고 배우는 것을 학습이라고 해요."}},
   {n:2,name:"니블",tag:"초보 학습 로봇",desc:"자주 낸 손과 직전 손 다음을 기억해요. 가끔 헷갈려요.",rounds:10,models:["freq","after1"],follow:.75,c:"#ca8a04",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"추론",text:"내가 바위 다음에 보를 자주 냈다는 걸 근거로 이번 손을 짐작하고, 그 손을 이기는 손을 내요.",why:"아는 것을 근거로 다음을 짐작하는 것을 추론이라고 해요."}},
   {n:3,name:"바이트",tag:"중급 학습 로봇",desc:"이기고 진 다음의 버릇까지 읽어요. 가끔만 헷갈려요.",rounds:15,models:["freq","after1","result"],follow:.8,c:"#ea580c",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"생성",text:"AI가 이번에 낼 손을 스스로 정해서 새로 만들어 내요.",why:"새로운 결과를 만들어 내는 것을 생성이라고 해요."}},
-  {n:4,name:"알파",tag:"학습 로봇",desc:"여러 버릇을 모두 배우고, 잘 맞히는 방법을 골라요.",rounds:15,models:ALL,follow:1,c:"#b91c1c",goal:"AI보다 더 많이 이기기",ok:function(m,a){return m>a}}
+  {n:4,name:"알파",tag:"학습 로봇",desc:"여러 버릇을 모두 배우고, 잘 맞히는 방법을 골라요.",rounds:15,models:ALL,follow:1,c:"#b91c1c",goal:"AI보다 더 많이 이기기",ok:function(m,a){return m>a},q:[
+    {opts:["적을수록","쌓일수록"],ans:"쌓일수록",text:"데이터가 {} 예측이 정확해져요. 이것이 기계학습의 기본 원리예요.",why:"데이터가 쌓일수록 AI의 예측이 정확해져요."},
+    {opts:["같으면","다르면"],ans:"다르면",text:"사람이 패턴을 바꾸면 AI가 틀려요. 학습한 데이터와 실제가 {} AI도 틀릴 수 있어요.",why:"학습한 데이터와 실제가 다르면 AI도 틀릴 수 있다는 한계예요."}
+  ]}
 ];
 var KEY="mig|g6|cleared";
 function cleared(){try{return +localStorage.getItem(KEY)||0}catch(e){return 0}}
@@ -579,23 +582,35 @@ function endStage(){
   $("overlay").hidden=false;(ok&&S.stage<STAGES.length?$("ov-next"):$("ov-retry")).focus();
 }
 function showQuiz(cfg){
-  var q=cfg.q,box=$("ov-quiz"),qs=$("qs"),qc=$("qc"),qm=$("qm");
-  function sentence(word){qs.innerHTML="";var u=el("u","",word||"?");qs.appendChild(document.createTextNode("("));qs.appendChild(u);qs.appendChild(document.createTextNode("): "+q.text))}
-  sentence();qc.innerHTML="";qm.textContent="";qm.style.color="";box.hidden=false;
-  ["학습","추론","생성"].sort(function(){return Math.random()-.5}).forEach(function(w){
-    var b=el("button","qb",w);
-    b.onclick=function(){
-      if(w===q.ans){
-        b.classList.add("yes");[].forEach.call(qc.children,function(x){x.disabled=true});
-        sentence(w);qm.style.color="var(--ok)";qm.textContent="⭕ 정답! "+q.why;
-        saveCleared(cfg.n);
-        if(cfg.n<STAGES.length){$("ov-next").hidden=false;$("ov-next").focus()}
-      }else{
-        b.classList.add("no");b.disabled=true;qm.style.color="var(--ai)";qm.textContent="❌ 아쉬워요! 문장을 다시 읽고 골라 보세요.";
-      }
-    };
-    qc.appendChild(b);
-  });
+  var list=cfg.q instanceof Array?cfg.q:[cfg.q],idx=0,box=$("ov-quiz"),qs=$("qs"),qc=$("qc"),qm=$("qm"),last=cfg.n===STAGES.length;
+  $("qt").textContent="💡 개념 퀴즈"+(list.length>1?" ("+1+"/"+list.length+")":"")+" · "+(last?"모두 맞혀야 클리어돼요":"맞혀야 다음 단계로 갈 수 있어요");
+  function sentence(q,word){
+    qs.innerHTML="";var u=el("u","",word||"?");
+    if(q.text.indexOf("{}")>=0){var parts=q.text.split("{}");qs.appendChild(document.createTextNode(parts[0]));qs.appendChild(u);qs.appendChild(document.createTextNode(parts[1]))}
+    else{qs.appendChild(document.createTextNode("("));qs.appendChild(u);qs.appendChild(document.createTextNode("): "+q.text))}
+  }
+  function ask(){
+    var q=list[idx];
+    if(list.length>1)$("qt").textContent="💡 개념 퀴즈 ("+(idx+1)+"/"+list.length+") · "+(last?"모두 맞혀야 클리어돼요":"맞혀야 다음 단계로 갈 수 있어요");
+    sentence(q);qc.innerHTML="";qm.textContent="";qm.style.color="";box.hidden=false;
+    (q.opts||["학습","추론","생성"]).slice().sort(function(){return Math.random()-.5}).forEach(function(w){
+      var b=el("button","qb",w);
+      b.onclick=function(){
+        if(w===q.ans){
+          b.classList.add("yes");[].forEach.call(qc.children,function(x){x.disabled=true});
+          sentence(q,w);qm.style.color="var(--ok)";qm.textContent="⭕ 정답! "+q.why;
+          if(idx<list.length-1){idx++;setTimeout(ask,1600);return}
+          saveCleared(cfg.n);
+          if(last)qm.textContent+=" 🏆 퀴즈까지 모두 클리어!";
+          if(cfg.n<STAGES.length){$("ov-next").hidden=false;$("ov-next").focus()}
+        }else{
+          b.classList.add("no");b.disabled=true;qm.style.color="var(--ai)";qm.textContent="❌ 아쉬워요! 문장을 다시 읽고 골라 보세요.";
+        }
+      };
+      qc.appendChild(b);
+    });
+  }
+  ask();
 }
 function drawStages(){
   var box=$("stages");box.innerHTML="";

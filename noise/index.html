@@ -224,7 +224,7 @@ function scare(){
   if(!S.animals.length)return;
   var cand=S.animals.filter(function(a){return !a.leave});if(!cand.length)return;
   S.noiseFlee=true;
-  var a=cand[cand.length-1];a.leave=true;a.state="walk";a.speed=900;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;
+  var a=cand[cand.length-1];a.leave=true;a.state="walk";a.speed=2000;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;
 }
 function update(dt){
   S.animals.forEach(function(a){
@@ -232,7 +232,7 @@ function update(dt){
     var dx=a.tx-a.x,step=a.speed*dt*(H/620);
     a.dir=dx>0?1:-1;
     if(Math.abs(dx)<=step){a.x=a.tx;if(!a.leave){a.state="rest";a.wait=1.5+Math.random()*4}}
-    else{a.x+=a.dir*step;a.sw+=dt*(a.leave?40:6)}
+    else{a.x+=a.dir*step;a.sw+=dt*(a.leave?60:6)}
   });
   var n0=S.animals.length;
   S.animals=S.animals.filter(function(a){return !(a.leave&&(a.x<-180||a.x>W+180))});
@@ -328,7 +328,7 @@ function setThr(){S.thr=+$("sens").value;$("thr").style.left=S.thr+"%";$("sensv"
 $("start").onclick=start;
 $("sens").oninput=setThr;
 $("gap").onchange=function(){S.gap=+this.value;S.quiet=Math.min(S.quiet,S.gap-1)};
-$("reset").onclick=function(){S.noiseFlee=false;S.animals.forEach(function(a){a.leave=true;a.speed=900;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;a.state="walk"});S.quiet=0};
+$("reset").onclick=function(){S.noiseFlee=false;S.animals.forEach(function(a){a.leave=true;a.speed=2000;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;a.state="walk"});S.quiet=0};
 $("full").onclick=function(){var st=$("stage");if(document.fullscreenElement){document.exitFullscreen()}else if(st.requestFullscreen){st.requestFullscreen().catch(function(){})}};
 document.addEventListener("fullscreenchange",function(){$("full").textContent=document.fullscreenElement?"⛶ 전체 화면 끄기":"⛶ 전체 화면";setTimeout(resize,100)});
 window.addEventListener("resize",resize);

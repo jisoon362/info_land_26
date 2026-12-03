@@ -96,6 +96,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     <label for="gap">동물이 오는 간격
       <select id="gap"><option value="5">5초</option><option value="10" selected>10초</option><option value="20">20초</option><option value="30">30초</option></select>
     </label>
+    <label for="sfx"><input id="sfx" type="checkbox" checked> 다 도망가면 소리</label>
     <button class="btn" id="reset">처음부터</button>
     <button class="btn main" id="full">⛶ 전체 화면</button>
   </div>
@@ -107,7 +108,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 var $=function(id){return document.getElementById(id)};
 var cv=$("cv"),ctx=cv.getContext("2d"),W=0,H=0,DPR=1,BG=null;
 var MAX=12,TYPES=["elephant","giraffe","zebra","rhino","lion","hippo"];
-var S={level:0,thr:60,gap:10,quiet:0,loud:0,cool:0,animals:[],nextType:0,running:false,t:0,clouds:[]};
+var S={level:0,thr:60,gap:10,quiet:0,loud:0,cool:0,animals:[],nextType:0,running:false,t:0,clouds:[],noiseFlee:false,mute:0,gone:0};
 
 /* ---------- 크기와 배경 ---------- */
 function resize(){
@@ -222,7 +223,8 @@ function spawn(){
 function scare(){
   if(!S.animals.length)return;
   var cand=S.animals.filter(function(a){return !a.leave});if(!cand.length)return;
-  var a=cand[cand.length-1];a.leave=true;a.state="walk";a.speed=150;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;
+  S.noiseFlee=true;
+  var a=cand[cand.length-1];a.leave=true;a.state="walk";a.speed=2000;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;
 }
 function update(dt){
   S.animals.forEach(function(a){
@@ -230,9 +232,11 @@ function update(dt){
     var dx=a.tx-a.x,step=a.speed*dt*(H/620);
     a.dir=dx>0?1:-1;
     if(Math.abs(dx)<=step){a.x=a.tx;if(!a.leave){a.state="rest";a.wait=1.5+Math.random()*4}}
-    else{a.x+=a.dir*step;a.sw+=dt*(a.leave?14:6)}
+    else{a.x+=a.dir*step;a.sw+=dt*(a.leave?60:6)}
   });
+  var n0=S.animals.length;
   S.animals=S.animals.filter(function(a){return !(a.leave&&(a.x<-180||a.x>W+180))});
+  if(n0&&!S.animals.length&&S.noiseFlee){S.noiseFlee=false;allGone()}
   S.clouds.forEach(function(c){c.x+=c.v*dt;if(c.x>W+120)c.x=-120});
 }
 function draw(){
@@ -275,7 +279,8 @@ var last=performance.now();
 function frame(now){
   var dt=Math.min(.05,(now-last)/1000);last=now;S.t+=dt;
   if(S.running){
-    var raw=readLevel();S.level+=(raw-S.level)*(raw>S.level?.5:.08);   // 커질 때는 빨리, 작아질 때는 천천히
+    var raw=readLevel();if(S.mute>0){S.mute-=dt;raw=0}S.gone=Math.max(0,S.gone-dt);
+    S.level+=(raw-S.level)*(raw>S.level?.5:.08);   // 커질 때는 빨리, 작아질 때는 천천히
     var loud=S.level>=S.thr;
     S.cool=Math.max(0,S.cool-dt);
     if(loud){S.loud+=dt;S.quiet=0;if(S.loud>.7&&S.cool<=0){scare();S.cool=2.5;S.loud=0}}
@@ -285,12 +290,35 @@ function frame(now){
   update(dt);draw();
   requestAnimationFrame(frame);
 }
+/* ---------- 동물이 모두 도망가면: 슬픈 효과음 ---------- */
+function allGone(){
+  S.gone=4;S.mute=2.8;   // 스피커 소리를 마이크가 다시 듣고 시끄럽다고 착각하지 않게 잠깐 듣지 않는다
+  var box=$("sfx");if(!box||!box.checked||!audio.ctx)return;
+  try{sadTrombone(audio.ctx)}catch(e){}
+}
+function sadTrombone(ac){
+  if(ac.state==="suspended")ac.resume();
+  var t0=ac.currentTime+.05,notes=[[233,0,.34],[220,.36,.34],[208,.72,.34],[196,1.08,.9]];
+  var master=ac.createGain();master.gain.value=.55;master.connect(ac.destination);
+  var lp=ac.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1100;lp.connect(master);
+  notes.forEach(function(n,i){
+    var o=ac.createOscillator(),g=ac.createGain(),st=t0+n[1],en=st+n[2];
+    o.type="sawtooth";o.frequency.setValueAtTime(n[0],st);
+    if(i===3){   // 마지막 음은 떨리면서 아래로 뚝 떨어진다
+      o.frequency.linearRampToValueAtTime(n[0]*.84,en);
+      var v=ac.createOscillator(),vg=ac.createGain();v.frequency.value=6;vg.gain.value=4;v.connect(vg);vg.connect(o.frequency);v.start(st);v.stop(en+.05);
+    }
+    g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(.8,st+.04);g.gain.setValueAtTime(.8,Math.max(st+.05,en-.06));g.gain.linearRampToValueAtTime(0,en);
+    o.connect(g);g.connect(lp);o.start(st);o.stop(en+.05);
+  });
+}
+
 function hud(loud){
   var l=$("lvl");l.style.width=S.level.toFixed(1)+"%";
   l.style.background=S.level>=S.thr?"var(--loud)":S.level>=S.thr*.75?"var(--mid)":"var(--ok)";
   var n=S.animals.filter(function(a){return !a.leave}).length;
   $("count").textContent="동물 "+n+"마리"+(n>=MAX?" (가득!)":"");
-  $("state").textContent=loud?"너무 시끄러워요! 동물이 도망가요":n>=MAX?"초원이 가득 찼어요":"동물들이 오고 있어요";
+  $("state").textContent=S.gone>0&&!n?"동물이 모두 도망갔어요 😢":loud?"너무 시끄러워요! 동물이 도망가요":n>=MAX?"초원이 가득 찼어요":"동물들이 오고 있어요";
   $("dot").style.background=loud?"var(--loud)":"var(--ok)";
   $("next").textContent=loud||n>=MAX?"":"다음 동물까지 "+Math.max(1,Math.ceil(S.gap-S.quiet))+"초";
   $("meter").classList.toggle("loud",loud&&S.cool>2.3);
@@ -300,7 +328,7 @@ function setThr(){S.thr=+$("sens").value;$("thr").style.left=S.thr+"%";$("sensv"
 $("start").onclick=start;
 $("sens").oninput=setThr;
 $("gap").onchange=function(){S.gap=+this.value;S.quiet=Math.min(S.quiet,S.gap-1)};
-$("reset").onclick=function(){S.animals.forEach(function(a){a.leave=true;a.speed=150;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;a.state="walk"});S.quiet=0};
+$("reset").onclick=function(){S.noiseFlee=false;S.animals.forEach(function(a){a.leave=true;a.speed=2000;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;a.state="walk"});S.quiet=0};
 $("full").onclick=function(){var st=$("stage");if(document.fullscreenElement){document.exitFullscreen()}else if(st.requestFullscreen){st.requestFullscreen().catch(function(){})}};
 document.addEventListener("fullscreenchange",function(){$("full").textContent=document.fullscreenElement?"⛶ 전체 화면 끄기":"⛶ 전체 화면";setTimeout(resize,100)});
 window.addEventListener("resize",resize);

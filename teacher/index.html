@@ -141,7 +141,7 @@ tr.now td{color:var(--blue)}
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id)};
-var COLORS=["#e02424","#16a34a","#f97316","#9333ea","#db2777"];
+var COLORS=["#e02424","#16a34a","#f97316","#9333ea","#db2777","#0891b2"];
 var URL_=window.SHEET_URL||"",pin="",since=1,rows=[],filter=0,timer=null,busy=false;
 
 function status(text,bad){$("status").textContent=text;$("status").className="status"+(bad?" bad":"")}

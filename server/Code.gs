@@ -210,7 +210,7 @@ function doPost(e) {
   var group = Math.round(Number(q.group));
   if (!(group >= 1 && group <= 20)) return out({ ok: false, error: "group" });
   if (GENRES.indexOf(q.genre) < 0) return out({ ok: false, error: "genre" });
-  var keys = (q.keys instanceof Array ? q.keys : []).slice(0, 5).map(function (k) { return clean(k, 20).replace(/\|/g, "/"); });
+  var keys = (q.keys instanceof Array ? q.keys : []).slice(0, 6).map(function (k) { return clean(k, 20).replace(/\|/g, "/"); });
   var img = String(q.img || "");
   if (img.indexOf("data:image/jpeg;base64,") !== 0 || img.length > 45000) img = "";
 
@@ -218,7 +218,7 @@ function doPost(e) {
     n.time, "d" + n.day, n.p + 1, group, q.genre, clean(q.word, 12),
     q.solved ? "O" : "X", Math.min(99, Math.max(0, Math.round(Number(q.tries)) || 0)),
     Math.min(60, Math.max(1, Math.round(Number(q.secs)) || 0)),
-    Math.min(5, Math.max(1, Math.round(Number(q.n)) || 0)),
+    Math.min(6, Math.max(1, Math.round(Number(q.n)) || 0)),
     keys.join(" | "), img, clean(q.gname, 10)
   ];
   var lock = LockService.getScriptLock();

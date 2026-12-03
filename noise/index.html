@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="../theme.js"></script>
-<title>조용한 초원 소음 측정기</title>
+<title>교실 소음 측정기</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -68,13 +68,13 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 <body>
 <header>
   <a class="btn back" href="../">← 홈으로</a>
-  <h1>🔊 조용한 초원 <small style="font-size:14px;font-weight:500;color:var(--dim)">소음 측정기</small></h1>
+  <h1>🔊 소음 측정기 <small style="font-size:14px;font-weight:500;color:var(--dim)">시끄러우면 큰일 나요</small></h1>
   <button class="btn" data-theme-toggle style="padding:6px 12px;font-size:14px;margin-left:auto"></button>
 </header>
 
 <main>
   <div class="stage" id="stage">
-    <canvas id="cv" aria-label="동물들이 걸어 다니는 초원"></canvas>
+    <canvas id="cv" aria-label="교실 소리에 반응하는 장면"></canvas>
     <div class="meter" id="meter" role="group" aria-label="소음 측정기">
       <div class="mhead">NOISE METER <span><i id="dot"></i><em id="state" style="font-style:normal">마이크를 켜 주세요</em></span></div>
       <div class="bar"><i id="lvl"></i><b id="thr"></b></div>
@@ -82,8 +82,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     </div>
     <div class="cover" id="cover">
       <div class="card">
-        <h2>🦒 조용히 하면 동물이 모여요</h2>
-        <p>교실이 조용하면 초원에 동물이 하나씩 찾아오고, 시끄러워지면 한 마리씩 도망가요.</p>
+        <h2 id="ch2">🌋 조용히 하면 화산이 잠들어요</h2>
+        <p id="cp">교실이 시끄러워지면 땅이 울리고 용암이 끓어올라요.</p>
         <p>마이크로 <b>소리 크기만</b> 재요. 소리는 녹음하거나 저장하지 않아요.</p>
         <button class="go" id="start">🎤 마이크 켜고 시작하기</button>
         <p class="err" id="err" aria-live="polite"></p>
@@ -92,8 +92,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </div>
 
   <div class="controls">
+    <label for="theme">장면
+      <select id="theme"><option value="volcano">🌋 화산 폭발</option><option value="monster">😴 잠자는 괴수</option><option value="meadow">🦒 조용한 초원</option></select>
+    </label>
     <label for="sens">민감도 <input id="sens" type="range" min="20" max="90" value="60"> <small id="sensv"></small></label>
-    <label for="gap">동물이 오는 간격
+    <label for="gap" id="gapWrap">동물이 오는 간격
       <select id="gap"><option value="5">5초</option><option value="10" selected>10초</option><option value="20">20초</option><option value="30">30초</option></select>
     </label>
     <button class="btn" id="reset">처음부터</button>
@@ -270,22 +273,155 @@ function start(){
   }).catch(function(){$("err").textContent="마이크를 쓸 수 없어요. 브라우저 주소창의 마이크 권한을 허용한 뒤 다시 눌러 주세요."});
 }
 
+
+/* ---------- 장면: 화산 폭발 / 잠자는 괴수 (시끄러우면 화면이 번쩍·흔들리고 크게 터진다) ---------- */
+var RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);   // 움직임 줄이기 설정이면 흔들림·번쩍임을 약하게
+var F={heat:0,loudT:0,count:0,peace:0,best:0,saveT:0,flash:0,shake:0,text:0,roar:0,smokeT:0,ashT:0,parts:[],smoke:[],ash:[],stars:[]};
+for(var si=0;si<40;si++)F.stars.push({x:Math.random(),y:Math.random()*.55,r:.6+Math.random()*1.4,p:Math.random()*6});
+var THEMES={
+  volcano:{h:"🌋 조용히 하면 화산이 잠들어요",p:"교실이 시끄러워지면 땅이 울리고 용암이 끓어올라요. 계속 떠들면 화산이 쾅! 폭발해요. 폭발 없이 얼마나 오래 버티는지 도전해 보세요.",rest:"화산이 잠잠해요",warn:"땅이 울리기 시작해요...",hot:"용암이 끓고 있어요! 조용!",boom:"💥 화산이 폭발했어요!",cnt:"폭발",bang:"💥 쾅!! 폭발!"},
+  monster:{h:"😴 잠자는 괴수를 깨우지 마세요",p:"조용하면 괴수가 쿨쿨 자요. 시끄러워지면 눈을 뜨기 시작하고, 계속 떠들면 으아아악! 깨어나요. 깨우지 않고 오래 버텨 보세요.",rest:"괴수가 쿨쿨 자고 있어요",warn:"괴수가 눈을 뜨려고 해요...",hot:"괴수가 화가 났어요! 조용!",boom:"😱 괴수가 깨어났어요!",cnt:"깨운 횟수",bang:"으아아아악!!"},
+  meadow:{h:"🦒 조용히 하면 동물이 모여요",p:"교실이 조용하면 초원에 동물이 하나씩 찾아오고, 시끄러워지면 한 마리씩 도망가요."}
+};
+function mixc(a,b,t){t=Math.max(0,Math.min(1,t));return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}
+function rgb(c,al){return "rgba("+Math.round(c[0])+","+Math.round(c[1])+","+Math.round(c[2])+","+(al==null?1:al)+")"}
+function loadBest(){F.best=0;try{F.best=Number(localStorage.getItem("noise|best|"+S.theme))||0}catch(e){}}
+function saveBest(){try{localStorage.setItem("noise|best|"+S.theme,String(Math.floor(F.best)))}catch(e){}}
+function fxReset(){F.count=0;F.peace=0;F.heat=0;F.loudT=0;F.flash=0;F.shake=0;F.text=0;F.roar=0;F.parts=[];F.smoke=[];F.ash=[];S.cool=0;S.loud=0}
+function fxLogic(dt,loud){
+  var ratio=S.level/S.thr,target=loud?1:Math.min(.7,ratio*ratio*.7);
+  F.heat+=(target-F.heat)*(loud?1.4:.7)*dt;
+  if(loud){F.loudT+=dt;F.peace=0;if(F.loudT>.7&&S.cool<=0)boom()}
+  else{F.loudT=Math.max(0,F.loudT-dt);F.peace+=dt;if(F.peace>F.best){F.best=F.peace;F.saveT+=dt;if(F.saveT>5){F.saveT=0;saveBest()}}}
+}
+function boom(){
+  F.count++;S.cool=4;F.loudT=0;F.flash=1;F.shake=1;F.text=1.8;F.ashT=3;
+  if(S.theme==="volcano"){
+    var cx=W*.5,py=H*.28,u=H/600;
+    for(var i=0;i<70;i++){var an=-Math.PI/2+(Math.random()-.5)*1.5,sp=(380+Math.random()*520)*u;F.parts.push({x:cx+(Math.random()-.5)*W*.06,y:py,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,r:(3+Math.random()*5)*u,life:0})}
+  }else F.roar=2.4;
+  saveBest();
+}
+function fxTick(dt){
+  F.flash=Math.max(0,F.flash-dt*2.2);F.shake=Math.max(0,F.shake-dt*1.2);F.text=Math.max(0,F.text-dt);F.roar=Math.max(0,F.roar-dt);F.ashT=Math.max(0,F.ashT-dt);
+  if(!S.running)F.heat+=(0-F.heat)*dt;
+  S.clouds.forEach(function(c){c.x+=c.v*dt;if(c.x>W+120)c.x=-120});
+}
+function sceneVolcano(dt){
+  var h=F.heat,hz=H*.62,u=H/600,cx=W*.5,py=H*.28,by=hz+H*.03,bw=W*.8,cw=W*.1;
+  var g=ctx.createLinearGradient(0,0,0,hz);g.addColorStop(0,rgb(mixc([127,182,226],[58,18,32],h)));g.addColorStop(1,rgb(mixc([207,230,240],[255,138,61],h)));
+  ctx.fillStyle=g;ctx.fillRect(-30,-30,W+60,hz+30);
+  ctx.globalAlpha=Math.max(0,1-h*1.2);ell(ctx,W*.85,H*.16,H*.06,H*.06,"#fff3b0");ctx.globalAlpha=1;
+  var cc=rgb(mixc([255,255,255],[95,70,80],h),.9-h*.3);
+  S.clouds.forEach(function(c){ell(ctx,c.x,c.y,40*c.s,14*c.s,cc);ell(ctx,c.x-16*c.s,c.y-8*c.s,18*c.s,14*c.s,cc);ell(ctx,c.x+14*c.s,c.y-10*c.s,20*c.s,15*c.s,cc)});
+  ctx.fillStyle=rgb(mixc([169,156,196],[85,40,62],h));ctx.beginPath();ctx.moveTo(-30,hz);ctx.lineTo(W*.12,hz-H*.12);ctx.lineTo(W*.26,hz-H*.05);ctx.lineTo(W*.74,hz-H*.06);ctx.lineTo(W*.9,hz-H*.14);ctx.lineTo(W+30,hz);ctx.fill();
+  ctx.fillStyle=rgb(mixc([122,179,95],[90,59,42],h));ctx.fillRect(-30,hz,W+60,H-hz+30);
+  var vg=ctx.createLinearGradient(0,py,0,by);vg.addColorStop(0,rgb(mixc([120,88,64],[170,55,32],h)));vg.addColorStop(1,rgb(mixc([84,60,46],[70,40,36],h)));
+  ctx.fillStyle=vg;ctx.beginPath();ctx.moveTo(cx-bw/2,by);ctx.lineTo(cx-cw/2,py);ctx.lineTo(cx+cw/2,py);ctx.lineTo(cx+bw/2,by);ctx.closePath();ctx.fill();
+  ell(ctx,cx,py,cw/2,H*.02,rgb(mixc([60,40,35],[255,120,30],h)));
+  if(h>.05){var gl=ctx.createRadialGradient(cx,py,0,cx,py,H*.26);gl.addColorStop(0,"rgba(255,160,40,"+(h*.8)+")");gl.addColorStop(1,"rgba(255,80,0,0)");ctx.fillStyle=gl;ctx.fillRect(cx-H*.3,py-H*.3,H*.6,H*.6)}
+  if(h>.3){[-1,0,1].forEach(function(i){
+    var ex=cx+i*bw*.26+i*10,wob=Math.sin(S.t*3+i)*6*u;
+    ctx.beginPath();ctx.moveTo(cx+i*cw*.25,py+2);ctx.quadraticCurveTo(cx+i*bw*.12+wob,(py+by)/2,ex,by);
+    ctx.lineCap="round";ctx.strokeStyle="rgba(255,100,20,"+Math.min(1,(h-.25)*1.4)+")";ctx.lineWidth=(3+h*9)*u;ctx.stroke();
+    ctx.strokeStyle="rgba(255,220,90,"+Math.min(.9,(h-.3)*1.2)+")";ctx.lineWidth=(1+h*3)*u;ctx.stroke();
+  })}
+  var tc=rgb(mixc([76,150,80],[60,40,30],h));
+  [.06,.3,.7,.94].forEach(function(p,i){var x=W*p,y=hz+H*.12+(i%2)*H*.04;ctx.fillStyle=rgb(mixc([110,80,50],[50,35,28],h));ctx.fillRect(x-3*u,y,6*u,14*u);ctx.fillStyle=tc;ctx.beginPath();ctx.moveTo(x-18*u,y+2*u);ctx.lineTo(x,y-34*u);ctx.lineTo(x+18*u,y+2*u);ctx.fill()});
+  [.16,.24,.76,.86].forEach(function(p,i){
+    var x=W*p,jit=(h>.5&&!RM)?(Math.random()-.5)*h*3:0,y=hz+H*.16+(i%2)*H*.05+jit;
+    ctx.fillStyle=rgb(mixc([240,230,210],[150,110,90],h));ctx.fillRect(x-16*u,y-18*u,32*u,18*u);
+    ctx.fillStyle=rgb(mixc([200,90,80],[110,40,40],h));ctx.beginPath();ctx.moveTo(x-20*u,y-18*u);ctx.lineTo(x,y-34*u);ctx.lineTo(x+20*u,y-18*u);ctx.fill();
+    ctx.fillStyle="#5a4632";ctx.fillRect(x-4*u,y-10*u,8*u,10*u);
+  });
+  F.smokeT-=dt;
+  if(F.smokeT<=0&&F.smoke.length<40){F.smokeT=.4-.32*h;F.smoke.push({x:cx+(Math.random()-.5)*cw*.6,y:py-4,r:H*.025,vy:-(26+70*h)*u,vx:(Math.random()-.3)*14*u,life:0})}
+  F.smoke=F.smoke.filter(function(s){s.life+=dt;s.y+=s.vy*dt;s.x+=s.vx*dt;s.r+=dt*H*.035;if(s.life>5)return false;ctx.fillStyle=rgb(mixc([232,232,238],[38,34,40],h),Math.max(0,1-s.life/5)*.55);ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.3);ctx.fill();return true});
+  F.parts=F.parts.filter(function(p){p.life+=dt;p.vy+=900*u*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.y>hz+H*.2||p.life>4)return false;ctx.fillStyle="rgba(255,200,60,.35)";ctx.beginPath();ctx.arc(p.x,p.y,p.r*2.2,0,6.3);ctx.fill();ctx.fillStyle="#ff7a1a";ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.3);ctx.fill();return true});
+  if(F.ashT>0&&F.ash.length<120)for(var k=0;k<3;k++)F.ash.push({x:Math.random()*W,y:-10,vy:(60+Math.random()*90)*u,vx:(Math.random()-.5)*30*u,r:(1+Math.random()*2.2)*u});
+  F.ash=F.ash.filter(function(a){a.y+=a.vy*dt;a.x+=a.vx*dt;if(a.y>H)return false;ctx.fillStyle="rgba(40,35,38,.7)";ctx.fillRect(a.x,a.y,a.r*1.6,a.r*1.6);return true});
+}
+function sceneMonster(dt){
+  var h=F.heat,ratio=Math.min(1.2,S.level/S.thr),o=Math.min(1,Math.max(ratio*ratio,h*1.2)),u=Math.min(W/700,H/520),cx=W*.5,cy=H*.56;
+  var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,rgb(mixc([20,24,52],[84,10,22],h)));g.addColorStop(1,rgb(mixc([52,44,92],[150,34,34],h)));
+  ctx.fillStyle=g;ctx.fillRect(-30,-30,W+60,H+60);
+  F.stars.forEach(function(s){ctx.fillStyle="rgba(255,255,255,"+((.4+.4*Math.sin(S.t*2+s.p))*(1-h))+")";ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,6.3);ctx.fill()});
+  ctx.globalAlpha=Math.max(0,1-h);ell(ctx,W*.84,H*.18,H*.06,H*.06,"#fff4c2");ctx.globalAlpha=1;
+  ctx.fillStyle=rgb(mixc([36,30,64],[70,20,24],h));ctx.fillRect(-30,H*.82,W+60,H*.2);
+  var pulse=1+(1-h)*.018*Math.sin(S.t*1.7)+(RM?0:h*.03*Math.sin(S.t*18));
+  ctx.save();ctx.translate(cx,cy);ctx.scale(u*pulse,u*pulse);
+  var body=rgb(mixc([124,92,191],[205,52,62],h)),belly=rgb(mixc([170,146,224],[240,130,120],h));
+  ctx.fillStyle="#f3e9c6";ctx.beginPath();ctx.moveTo(-100,-118);ctx.lineTo(-138,-205);ctx.lineTo(-48,-142);ctx.fill();ctx.beginPath();ctx.moveTo(100,-118);ctx.lineTo(138,-205);ctx.lineTo(48,-142);ctx.fill();
+  ell(ctx,-165,40,30,58,body,.25);ell(ctx,165,40,30,58,body,-.25);ell(ctx,-70,150,52,26,body);ell(ctx,70,150,52,26,body);
+  ell(ctx,0,10,172,150,body);ell(ctx,0,56,112,88,belly);
+  [-62,62].forEach(function(ex){
+    if(o<.18){ctx.strokeStyle="#1f1b3a";ctx.lineWidth=6;ctx.lineCap="round";ctx.beginPath();ctx.arc(ex,-34,24,.15*Math.PI,.85*Math.PI);ctx.stroke()}
+    else{var oh=34*Math.min(1,o);ell(ctx,ex,-34,36,oh,"#fff");ell(ctx,ex,-34,12,Math.min(12,oh*.8),rgb(mixc([30,27,58],[210,20,30],h)))}
+  });
+  if(h>.35){ctx.strokeStyle="#1f1b3a";ctx.lineWidth=9;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-102,-84);ctx.lineTo(-30,-62);ctx.moveTo(102,-84);ctx.lineTo(30,-62);ctx.stroke()}
+  if(o<.3){ctx.strokeStyle="#1f1b3a";ctx.lineWidth=5;ctx.lineCap="round";ctx.beginPath();ctx.arc(0,46,26,.15*Math.PI,.85*Math.PI);ctx.stroke();ell(ctx,22,72,5,9,"rgba(150,210,255,.9)")}
+  else{
+    var mh=10+h*72+(o>.5?8:0),mw=44+h*46;
+    ell(ctx,0,58,mw,mh,"#5a0f1c");ell(ctx,0,58+mh*.45,mw*.6,mh*.4,"#e8607a");
+    ctx.fillStyle="#fff";[-1,0,1].forEach(function(i){ctx.beginPath();ctx.moveTo(i*mw*.5-10,58-mh+2);ctx.lineTo(i*mw*.5,58-mh+22);ctx.lineTo(i*mw*.5+10,58-mh+2);ctx.fill()});
+  }
+  ctx.restore();
+  if(o<.3){ctx.fillStyle="rgba(255,255,255,.85)";ctx.font="800 "+Math.round(30*u)+"px sans-serif";[0,1,2].forEach(function(i){var t=(S.t*.35+i/3)%1;ctx.globalAlpha=Math.sin(t*Math.PI);ctx.fillText("Z",cx+170*u+i*26*u,cy-130*u-t*110*u)});ctx.globalAlpha=1}
+  if(F.roar>0){ctx.strokeStyle="rgba(255,255,255,"+Math.min(.8,F.roar*.5)+")";ctx.lineWidth=4*u;ctx.lineCap="round";for(var a=0;a<18;a++){var an=a/18*Math.PI*2+S.t*.4,r1=230*u+((S.t*600+a*40)%90)*u,r2=r1+50*u;ctx.beginPath();ctx.moveTo(cx+Math.cos(an)*r1,cy+Math.sin(an)*r1*.8);ctx.lineTo(cx+Math.cos(an)*r2,cy+Math.sin(an)*r2*.8);ctx.stroke()}}
+}
+function drawFx(dt){
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(DPR,0,0,DPR,0,0);
+  var sh=RM?0:Math.max(F.shake,F.heat>.6?(F.heat-.6)*.6:0);
+  ctx.save();if(sh>0)ctx.translate((Math.random()-.5)*sh*18,(Math.random()-.5)*sh*18);
+  if(S.theme==="volcano")sceneVolcano(dt);else sceneMonster(dt);
+  ctx.restore();
+  var v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.max(W,H)*.75);
+  v.addColorStop(0,"rgba(255,30,20,0)");v.addColorStop(1,"rgba(255,30,20,"+Math.min(.5,F.heat*.45)+")");ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+  if(F.flash>0){ctx.fillStyle="rgba(255,244,225,"+(F.flash*(RM?.25:.7))+")";ctx.fillRect(0,0,W,H)}
+  if(F.text>0){
+    var T=THEMES[S.theme],sz=Math.round(Math.min(W*.11,H*.16)),pop=F.text>1.5?1+(F.text-1.5)*1.2:1;
+    ctx.save();ctx.translate(W/2,H*.48);ctx.scale(pop,pop);ctx.globalAlpha=Math.min(1,F.text*1.6);
+    ctx.font="900 "+sz+"px 'IBM Plex Sans KR',sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineJoin="round";ctx.lineWidth=sz*.14;
+    ctx.strokeStyle="#1f1010";ctx.strokeText(T.bang,0,0);ctx.fillStyle="#ffe45e";ctx.fillText(T.bang,0,0);ctx.restore();
+  }
+}
+function hudFx(loud){
+  var T=THEMES[S.theme],l=$("lvl");l.style.width=S.level.toFixed(1)+"%";
+  l.style.background=S.level>=S.thr?"var(--loud)":S.level>=S.thr*.75?"var(--mid)":"var(--ok)";
+  $("count").textContent=T.cnt+" "+F.count+"회";
+  $("state").textContent=F.text>.3?T.boom:loud?T.hot:S.level>=S.thr*.75?T.warn:T.rest;
+  $("dot").style.background=(loud||F.text>.3)?"var(--loud)":"var(--ok)";
+  $("next").textContent="평화 기록 "+Math.floor(F.peace)+"초 · 최고 "+Math.floor(F.best)+"초";
+  $("meter").classList.toggle("loud",!RM&&F.text>1.5);
+}
+function applyTheme(t){
+  if(!THEMES[t])t="volcano";
+  S.theme=t;var T=THEMES[t];
+  $("ch2").textContent=T.h;$("cp").textContent=T.p;$("theme").value=t;
+  $("gapWrap").hidden=t!=="meadow";
+  fxReset();loadBest();
+  try{localStorage.setItem("noise|theme",t)}catch(e){}
+}
+
 /* ---------- 매 순간 ---------- */
 var last=performance.now();
 function frame(now){
   var dt=Math.min(.05,(now-last)/1000);last=now;S.t+=dt;
+  var fx=S.theme!=="meadow";
   if(S.running){
     var raw=readLevel();S.level+=(raw-S.level)*(raw>S.level?.5:.08);   // 커질 때는 빨리, 작아질 때는 천천히
     var loud=S.level>=S.thr;
     S.cool=Math.max(0,S.cool-dt);
-    if(loud){S.loud+=dt;S.quiet=0;if(S.loud>.7&&S.cool<=0){scare();S.cool=2.5;S.loud=0}}
+    if(fx){fxLogic(dt,loud)}
+    else if(loud){S.loud+=dt;S.quiet=0;if(S.loud>.7&&S.cool<=0){scare();S.cool=2.5;S.loud=0}}
     else{S.loud=Math.max(0,S.loud-dt);S.quiet+=dt;if(S.quiet>=S.gap){S.quiet=0;spawn()}}
     hud(loud);
   }
-  update(dt);draw();
+  if(fx){fxTick(dt);drawFx(dt)}else{update(dt);draw()}
   requestAnimationFrame(frame);
 }
 function hud(loud){
+  if(S.theme!=="meadow"){hudFx(loud);return}
   var l=$("lvl");l.style.width=S.level.toFixed(1)+"%";
   l.style.background=S.level>=S.thr?"var(--loud)":S.level>=S.thr*.75?"var(--mid)":"var(--ok)";
   var n=S.animals.filter(function(a){return !a.leave}).length;
@@ -299,13 +435,16 @@ function setThr(){S.thr=+$("sens").value;$("thr").style.left=S.thr+"%";$("sensv"
 
 $("start").onclick=start;
 $("sens").oninput=setThr;
+$("theme").onchange=function(){applyTheme(this.value)};
 $("gap").onchange=function(){S.gap=+this.value;S.quiet=Math.min(S.quiet,S.gap-1)};
-$("reset").onclick=function(){S.animals.forEach(function(a){a.leave=true;a.speed=150;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;a.state="walk"});S.quiet=0};
+$("reset").onclick=function(){if(S.theme!=="meadow"){fxReset();return}S.animals.forEach(function(a){a.leave=true;a.speed=150;a.dir=a.x<W/2?-1:1;a.tx=a.dir<0?-200:W+200;a.state="walk"});S.quiet=0};
 $("full").onclick=function(){var st=$("stage");if(document.fullscreenElement){document.exitFullscreen()}else if(st.requestFullscreen){st.requestFullscreen().catch(function(){})}};
 document.addEventListener("fullscreenchange",function(){$("full").textContent=document.fullscreenElement?"⛶ 전체 화면 끄기":"⛶ 전체 화면";setTimeout(resize,100)});
 window.addEventListener("resize",resize);
 for(var i=0;i<4;i++)S.clouds.push({x:Math.random()*900,y:30+Math.random()*120,s:.7+Math.random()*.8,v:6+Math.random()*8});
 resize();setThr();
+var savedTheme="volcano";try{savedTheme=localStorage.getItem("noise|theme")||"volcano"}catch(e){}
+applyTheme(savedTheme);
 // 시작하기 전에도 두 마리가 거닐며 분위기를 보여 준다
 S.nextType=0;spawn();spawn();S.animals.forEach(function(a){a.x=W*(.3+Math.random()*.4)});
 requestAnimationFrame(frame);

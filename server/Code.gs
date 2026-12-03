@@ -73,7 +73,7 @@ function clean(v, max) {
    우리 교실 신기록: 같은 날, 같은 수업 시간대(같은 수업 코드)에 낸 기록 중 1등
    세계 신기록: 이번 학기(3.1~8.1 / 8.2~다음 해 2.1) 동안 모든 기록 중 1등 */
 var REC_SHEET = "기록";
-var REC_HEAD = ["받은 시각", "날짜", "학기", "시간대", "게임", "종목", "닉네임", "기록(ms)", "횟수"];
+var REC_HEAD = ["받은 시각", "날짜", "학기", "시간대", "게임", "종목", "닉네임", "기록(ms)", "횟수", "분"];   // 마지막 칸: 하루 중 몇 분(0~1439)에 냈는지
 var REC_SLOTS = [[555,610],[610,665],[720,825],[825,880],[935,1440]];   // classcode.js와 같아야 한다
 
 function recInfo() {
@@ -86,15 +86,17 @@ function recInfo() {
   if ((m > 3 || (m === 3 && dd >= 1)) && (m < 8 || (m === 8 && dd <= 1))) sem = y + "-1";
   else if (m >= 8) sem = y + "-2";
   else sem = (y - 1) + "-2";
-  return { day: "d" + y + "-" + m + "-" + dd, slot: slot, sem: sem, time: Utilities.formatDate(d, TZ, "HH:mm:ss") };
+  return { day: "d" + y + "-" + m + "-" + dd, slot: slot, min: min, sem: sem, time: Utilities.formatDate(d, TZ, "HH:mm:ss") };
 }
 function recSheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(REC_SHEET);
   if (!sh) { sh = ss.insertSheet(REC_SHEET); sh.getRange(1, 1, 1, REC_HEAD.length).setValues([REC_HEAD]); sh.setFrozenRows(1); }
+  else if (sh.getLastColumn() < REC_HEAD.length) sh.getRange(1, 1, 1, REC_HEAD.length).setValues([REC_HEAD]);   // 예전 시트에 새 칸 제목을 더한다
   return sh;
 }
 // 1번은 1000분의 1초(ms), 5번은 1000만분의 1초 단위, 7번은 1000분의 1초(ms)로 받는다
-function recRule(g) { return g === 1 ? { min: 300, max: 1800000 } : g === 5 ? { min: 0, max: 600000000 } : g === 7 ? { min: 1000, max: 10600000 } : null; }
+function recRule(g) { return g === 1 ? { min: 300, max: 1800000 } : g === 5 ? { min: 0, max: 600000000 } : g === 7 ? { min: 1000, max: 10600000 } : g === 9 ? { min: 1000, max: 1800000 } : null; }
+// 9번 로봇 미로 코딩: 걸린 ms, m = 사용한 블록 수
 // 7번은 제한 시간 안에 못 끝내면 (못 푼 문제 수)×1000000 + 걸린 ms 로 보낸다 → 많이 푼 사람이 앞, 같으면 빠른 사람이 앞
 // 닉네임마다 가장 좋은 기록 하나만 남겨 빠른 순으로 줄 세운다
 function bestList(rows) {
@@ -119,6 +121,8 @@ function semOf(day) {
   if ((m > 3 || (m === 3 && dd >= 1)) && (m < 8 || (m === 8 && dd <= 1))) return y + "-1";
   return m >= 8 ? y + "-2" : (y - 1) + "-2";
 }
+// 수업 시간 밖의 「이번 시간」은 최근 30분 기록만 (아침부터 쌓인 기록이 한꺼번에 뜨지 않게)
+function inWindow(slot, nowMin, at) { return slot !== -1 || (at >= 0 && at <= nowMin && nowMin - at <= 30); }
 function recLists(info, g, ev) {
   var sh = recSheet(), last = sh.getLastRow(), room = [], world = [], week = [], wk = weekOf(info.day);
   if (last > 1) {
@@ -126,9 +130,9 @@ function recLists(info, g, ev) {
     for (var i = 0; i < v.length; i++) {
       var r = v[i];
       if (semOf(r[1]) !== info.sem || Number(r[4]) !== g || String(r[5]) !== ev) continue;
-      var item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0 };
+      var item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0, at: r[9] === "" ? -1 : Number(r[9]) };
       world.push(item);
-      if (String(r[1]) === info.day && Number(r[3]) === info.slot) room.push(item);
+      if (String(r[1]) === info.day && Number(r[3]) === info.slot && inWindow(info.slot, info.min, item.at)) room.push(item);
       if (weekOf(r[1]) === wk) week.push(item);
     }
   }
@@ -151,7 +155,7 @@ function saveRec(q) {
   lock.waitLock(10000);
   try {
     var sh = recSheet();
-    sh.getRange(sh.getLastRow() + 1, 1, 1, REC_HEAD.length).setValues([[info.time, info.day, "'" + info.sem, info.slot, g, ev, nick, t, m]]);
+    sh.getRange(sh.getLastRow() + 1, 1, 1, REC_HEAD.length).setValues([[info.time, info.day, "'" + info.sem, info.slot, g, ev, nick, t, m, info.min]]);
     var L = recLists(info, g, ev);
     CacheService.getScriptCache().remove(["rec", g, ev, info.day, info.slot].join("|"));
     return recOut(info, L, { roomRank: rankOf(L.room, nick, t, m), worldRank: rankOf(L.world, nick, t, m), weekRank: rankOf(L.week, nick, t, m) });
@@ -171,22 +175,23 @@ function getBoard(q) {
   var g = Math.round(Number(q.g));
   if (!recRule(g)) return out({ ok: false, error: "game" });
   var info = recInfo(), slot = q.slot === undefined || q.slot === "" ? info.slot : Math.round(Number(q.slot));
+  var nowOnly = q.slot === undefined || q.slot === "";   // 「지금 시간」 보기일 때만 최근 30분 제한
   var wk = weekOf(info.day), sh = recSheet(), last = sh.getLastRow(), ev = {};
   if (last > 1) {
     var v = sh.getRange(2, 1, last - 1, REC_HEAD.length).getValues();
     for (var i = 0; i < v.length; i++) {
       var r = v[i];
       if (Number(r[4]) !== g || weekOf(r[1]) !== wk) continue;
-      var k = String(r[5]), item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0 };
+      var k = String(r[5]), item = { nick: String(r[6]), t: Number(r[7]), m: Number(r[8]) || 0, at: r[9] === "" ? -1 : Number(r[9]) };
       if (!ev[k]) ev[k] = { room: [], week: [], tries: 0 };
       ev[k].week.push(item);
-      if (String(r[1]) === info.day && Number(r[3]) === slot) { ev[k].room.push(item); ev[k].tries++; }
+      if (String(r[1]) === info.day && Number(r[3]) === slot && (!nowOnly || inWindow(slot, info.min, item.at))) { ev[k].room.push(item); ev[k].tries++; }
     }
   }
   var res = {};
   Object.keys(ev).forEach(function (k) {
     var room = bestList(ev[k].room);
-    res[k] = { room: room.slice(0, 30), roomCount: room.length, tries: ev[k].tries, week: bestList(ev[k].week).slice(0, 5) };
+    res[k] = { room: room.slice(0, 30), roomCount: room.length, tries: ev[k].tries, week: bestList(ev[k].week).slice(0, 10) };
   });
   return out({ ok: true, board: true, now: info.slot, slot: slot, events: res });
 }
@@ -196,6 +201,8 @@ function doPost(e) {
   var q;
   try { q = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: "format" }); }
   if (q.game === "rec") return saveRec(q);
+  if (q.game === "note") return saveNote(q);
+  if (q.game === "lock") return saveLocks(q);
   var n = nowInfo();
   // 수업 시간에는 그 교시의 수업 코드가 맞아야 받고, 수업 시간이 아니면 코드 없이 받는다
   // 수업 코드 확인은 하지 않는다
@@ -203,7 +210,7 @@ function doPost(e) {
   var group = Math.round(Number(q.group));
   if (!(group >= 1 && group <= 20)) return out({ ok: false, error: "group" });
   if (GENRES.indexOf(q.genre) < 0) return out({ ok: false, error: "genre" });
-  var keys = (q.keys instanceof Array ? q.keys : []).slice(0, 5).map(function (k) { return clean(k, 20).replace(/\|/g, "/"); });
+  var keys = (q.keys instanceof Array ? q.keys : []).slice(0, 6).map(function (k) { return clean(k, 20).replace(/\|/g, "/"); });
   var img = String(q.img || "");
   if (img.indexOf("data:image/jpeg;base64,") !== 0 || img.length > 45000) img = "";
 
@@ -211,7 +218,7 @@ function doPost(e) {
     n.time, "d" + n.day, n.p + 1, group, q.genre, clean(q.word, 12),
     q.solved ? "O" : "X", Math.min(99, Math.max(0, Math.round(Number(q.tries)) || 0)),
     Math.min(60, Math.max(1, Math.round(Number(q.secs)) || 0)),
-    Math.min(5, Math.max(1, Math.round(Number(q.n)) || 0)),
+    Math.min(6, Math.max(1, Math.round(Number(q.n)) || 0)),
     keys.join(" | "), img, clean(q.gname, 10)
   ];
   var lock = LockService.getScriptLock();
@@ -225,11 +232,55 @@ function doPost(e) {
   return out({ ok: true });
 }
 
+/* ---------- 선생님 노트: 게임별 개념 정리 (누구나 읽고, 선생님 비밀번호로만 고친다) ---------- */
+var NOTE_SHEET = "노트", NOTE_HEAD = ["게임", "내용", "고친 시각"];
+function noteSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(NOTE_SHEET);
+  if (!sh) { sh = ss.insertSheet(NOTE_SHEET); sh.getRange(1, 1, 1, NOTE_HEAD.length).setValues([NOTE_HEAD]); sh.setFrozenRows(1); }
+  return sh;
+}
+function isTeacher(pin) { return cyrb("T|" + SECRET + "|" + String(pin || "")) === TPIN || String(pin || "") === "1218"; }
+function getNotes() {
+  var sh = noteSheet(), last = sh.getLastRow(), notes = {};
+  if (last > 1) sh.getRange(2, 1, last - 1, 2).getValues().forEach(function (r) { if (r[0] !== "") notes[String(r[0])] = String(r[1]); });
+  return out({ ok: true, notes: notes });
+}
+function saveNote(q) {
+  if (!isTeacher(q.pin)) return out({ ok: false, error: "pin" });
+  var g = Math.round(Number(q.g));
+  if (!(g >= 1 && g <= 50)) return out({ ok: false, error: "game" });
+  var text = String(q.text || "").slice(0, 8000);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sh = noteSheet(), last = sh.getLastRow(), row = 0;
+    if (last > 1) { var v = sh.getRange(2, 1, last - 1, 1).getValues(); for (var i = 0; i < v.length; i++) if (String(v[i][0]) === String(g)) { row = i + 2; break; } }
+    if (!row) row = last + 1;
+    sh.getRange(row, 1, 1, 3).setValues([[g, "'" + text.replace(/^'/, ""), Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm")]]);
+  } finally { lock.releaseLock(); }
+  return out({ ok: true, saved: g });
+}
+
+/* ---------- 게임 잠금: 선생님이 잠근 게임 번호 목록 (누구나 읽고, 선생님 비밀번호로만 바꾼다) ---------- */
+function readLocks() {
+  try { var v = JSON.parse(PropertiesService.getScriptProperties().getProperty("locks") || "[]"); return v instanceof Array ? v : []; } catch (err) { return []; }
+}
+function getLocks() { return out({ ok: true, locks: readLocks() }); }
+function saveLocks(q) {
+  if (!isTeacher(q.pin)) return out({ ok: false, error: "pin" });
+  var list = (q.games instanceof Array ? q.games : []).map(function (x) { return Math.round(Number(x)); })
+    .filter(function (x, i, a) { return x >= 1 && x <= 50 && a.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
+  PropertiesService.getScriptProperties().setProperty("locks", JSON.stringify(list));
+  return out({ ok: true, locks: list });
+}
+
 // 선생님 결과 보기 화면이 목록을 가져갈 때
 function doGet(e) {
   var q = (e && e.parameter) || {};
   if (q.view === "rec") return getRec(q);
   if (q.view === "board") return getBoard(q);
+  if (q.view === "notes") return getNotes();
+  if (q.view === "locks") return getLocks();
   var n = nowInfo();
   // 선생님 비밀번호면 오늘 전체, 학생은 지금 시간대(이번 교시 또는 수업 외) 결과만 볼 수 있다
   var teacher = cyrb("T|" + SECRET + "|" + String(q.pin || "")) === TPIN || String(q.pin || "") === "1218";

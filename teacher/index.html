@@ -39,6 +39,15 @@ main{padding:18px 20px 40px;max-width:1280px;margin:0 auto;display:flex;flex-dir
 .filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .filters span{font-size:14px;color:var(--dim);margin-right:4px}
 .chip{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--dim);font-variant-numeric:tabular-nums}
+#locks{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.lkrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lkstate{font-size:14px;font-weight:600;color:var(--dim)}
+.lkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.lk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);text-align:left;font-weight:600}
+.lk i{font-style:normal;font-size:22px}
+.lk small{display:block;font-size:12.5px;font-weight:500;color:var(--dim)}
+.lk.on{border-color:var(--warn);background:#fef2f2;color:#991b1b}
+:root[data-theme="dark"] .lk.on{background:#3a1d1d;color:#fecaca}
 .chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .count{font-size:14px;color:var(--dim)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;list-style:none;margin:0;padding:0}
@@ -78,6 +87,7 @@ tr.now td{color:var(--blue)}
 .rl.week li{font-size:14px;color:var(--dim)}
 .rl.week li:first-child{color:var(--blue);font-weight:600}
 :root[data-theme="dark"]{--bg:#121815;--line:#2b3831;--ink:#eef3ef;--dim:#9aaba1;--cell:#1c2520;--red:#f26a5f;--blue:#6ea0ff;--ok:#4ade80;--warn:#f87171;--soft:#1c2b45;--note:#2b2817;--cover:rgba(18,24,21,.97);color-scheme:dark}
+.tm{margin-left:8px;color:var(--dim);font-size:12.5px;font-weight:500;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -102,8 +112,15 @@ tr.now td{color:var(--blue)}
     <div style="overflow-x:auto"><table id="codetable"></table></div>
   </section>
 
+  <section id="locks" hidden>
+    <h2 class="t">🔒 게임 잠금</h2>
+    <p class="count">잠근 게임은 학생 화면이 「잠겨 있어요」로 덮여요. 풀면 15초 안에 저절로 열려요.</p>
+    <div class="lkrow"><button class="btn" id="lk-all">🔒 모두 잠그기</button><button class="btn" id="lk-none">🔓 모두 풀기</button><span class="lkstate" id="lk-state" aria-live="polite"></span></div>
+    <div class="lkgrid" id="lk-grid"></div>
+  </section>
+
   <section id="ranks" hidden>
-    <h2 class="t">⏱️ 진법세계 파파고 랭킹</h2>
+    <h2 class="t">⏱️ 게임 랭킹 <small style="font-size:14px;font-weight:500;color:var(--dim)">진법세계 파파고 · 로봇 미로 코딩</small></h2>
     <div class="filters" id="rfilters"></div>
     <p class="count" id="rcount">학생이 게임을 끝내면 기록이 자동으로 들어와요. 닉네임마다 가장 좋은 기록 하나만 보여요.</p>
     <div class="rgrid" id="rgrid"></div>
@@ -124,7 +141,7 @@ tr.now td{color:var(--blue)}
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id)};
-var COLORS=["#e02424","#16a34a","#f97316","#9333ea","#db2777"];
+var COLORS=["#e02424","#16a34a","#f97316","#9333ea","#db2777","#0891b2"];
 var URL_=window.SHEET_URL||"",pin="",since=1,rows=[],filter=0,timer=null,busy=false;
 
 function status(text,bad){$("status").textContent=text;$("status").className="status"+(bad?" bad":"")}
@@ -178,15 +195,52 @@ function drawCodes(){
     t.appendChild(tr);
   });
 }
+/* ---------- 게임 잠금 ---------- */
+var LK={list:[],busy:false};
+function drawLocks(){
+  var box=$("lk-grid");box.innerHTML="";
+  (window.GAMES||[]).slice().sort(function(a,b){return a.no-b.no}).forEach(function(g){
+    var on=LK.list.indexOf(g.no)>=0,b=el("button","lk"+(on?" on":""));b.type="button";b.setAttribute("aria-pressed",String(on));
+    b.appendChild(el("i","",on?"🔒":"🔓"));var t=el("span","",g.no+". "+g.title);t.appendChild(el("small","",on?"잠김 · 누르면 풀기":"열림 · 누르면 잠그기"));b.appendChild(t);
+    b.onclick=function(){var l=LK.list.slice(),i=l.indexOf(g.no);if(i>=0)l.splice(i,1);else l.push(g.no);saveLocks(l)};
+    box.appendChild(b);
+  });
+  var n=LK.list.length;$("lk-state").textContent=n?n+"개 게임이 잠겨 있어요":"모든 게임이 열려 있어요";
+}
+function loadLocks(){
+  fetch(URL_+"?view=locks&_="+Date.now(),{redirect:"follow"}).then(function(r){return r.json()}).then(function(j){
+    if(j.ok&&j.locks instanceof Array){if(!LK.busy){LK.list=j.locks;drawLocks()}}
+    else{$("lk-grid").innerHTML="";$("lk-state").textContent="잠금을 쓰려면 Apps Script를 최신 server/Code.gs로 다시 배포해 주세요."}
+  }).catch(function(){});
+}
+function saveLocks(list){
+  LK.busy=true;var old=LK.list;LK.list=list;drawLocks();$("lk-state").textContent="저장하는 중…";
+  fetch(URL_,{method:"POST",body:JSON.stringify({game:"lock",pin:"1218",games:list}),redirect:"follow"}).then(function(r){return r.json()}).then(function(j){
+    LK.busy=false;
+    if(j.ok&&j.locks instanceof Array){LK.list=j.locks;drawLocks()}
+    else{LK.list=old;drawLocks();$("lk-state").textContent=j.error==="pin"?"선생님 코드가 맞지 않아요.":"저장하지 못했어요. Apps Script를 최신 버전으로 다시 배포해 주세요."}
+  }).catch(function(){LK.busy=false;LK.list=old;drawLocks();$("lk-state").textContent="인터넷 연결 문제로 저장하지 못했어요."});
+}
+$("lk-all").onclick=function(){saveLocks((window.GAMES||[]).map(function(g){return g.no}))};
+$("lk-none").onclick=function(){saveLocks([])};
+
 /* ---------- 진법세계 파파고 랭킹 (이번 시간 + 이번 주 세계 신기록) ---------- */
 var RK={slot:null,busy:false,data:null};
 var EVN={bit:"십진수 → 이진수",dec:"이진수 → 십진수"};
-var LIMN={a:"10초",b:"20초",c:"30초"};
-function fmtRec(t,m,ev){var left=Math.floor(t/1000000);return (left?(10-left)+"문제 (시간 끝)":(t%1000000/1000).toFixed(2)+"초")+" · "+(/^(bit|dec)[abc]-/.test(ev)?"실수 "+m:m+"번")}
+var LIMN={a:"10초",b:"20초",c:"30초",d:"10초",e:"20초",f:"30초",g:"10초",h:"20초",i:"30초"};
+// 종목 글자별 (한 판 문제 수, 못 푼 문제 1개의 점수): a~c 10문제, d~f 20문제, g~i 12문제
+function qinfo(ev){var m=/^(?:bit|dec)([a-i])-/.exec(ev);if(!m)return {n:10,big:1000000};return m[1]<"d"?{n:10,big:1000000}:m[1]<"g"?{n:20,big:500000}:{n:12,big:500000}}
+function hm(min){return ("0"+Math.floor(min/60)).slice(-2)+":"+("0"+min%60).slice(-2)}
+function fmtRec(t,m,ev){if(/^maze-/.test(ev))return (t/1000).toFixed(2)+"초 · 블록 "+m+"개";var qi=qinfo(ev),left=Math.floor(t/qi.big);return (left?(qi.n-left)+"문제 (시간 끝)":(t%qi.big/1000).toFixed(2)+"초")+" · "+(/^(bit|dec)[a-i]-/.test(ev)?"실수 "+m:m+"번")}
 function drawRankFilters(){
   var C=window.CLASSCODE,now=C.slot(C.now()),f=$("rfilters");f.innerHTML="";f.appendChild(el("span","","시간"));
   var opts=[[null,"지금 시간"+(now<0?" (수업 밖)":"")]];C.SLOTS.forEach(function(x,i){opts.push([i,C.label(i)])});opts.push([-1,"수업 시간 밖"]);
   opts.forEach(function(o){var b=el("button","chip",o[1]);b.setAttribute("aria-pressed",String(RK.slot===o[0]));b.onclick=function(){RK.slot=o[0];drawRankFilters();loadRanks()};f.appendChild(b)});
+}
+function rankWhen(){
+  var C=window.CLASSCODE,k=new Date(Date.now()+9*3600000),day=(k.getUTCMonth()+1)+"월 "+k.getUTCDate()+"일",s=RK.slot===null?C.slot(C.now()):RK.slot;
+  if(s>=0)return day+" "+C.label(s);
+  return day+(RK.slot===null?" 지금(최근 30분)":" 수업 시간 밖 전체");
 }
 function rankList(rows,cls,weekTop,ev){
   var ol=el("ol","rl"+(cls?" "+cls:""));
@@ -195,32 +249,38 @@ function rankList(rows,cls,weekTop,ev){
     li.appendChild(el("span","",i===0?"🥇":i===1?"🥈":i===2?"🥉":(i+1)+"위"));
     var nm=el("span","nm",r.nick);
     if(weekTop&&r.nick===weekTop.nick&&r.t===weekTop.t&&r.m===weekTop.m)nm.appendChild(el("span","wr","🌏 이번 주 세계 신기록"));
-    li.appendChild(nm);li.appendChild(el("b","",fmtRec(r.t,r.m,ev)));ol.appendChild(li);
+    li.appendChild(nm);li.appendChild(el("b","",fmtRec(r.t,r.m,ev)));
+    if(r.at>=0)li.appendChild(el("small","tm","🕒 "+hm(r.at)));
+    ol.appendChild(li);
   });
   return ol;
 }
 function drawRanks(){
   var g=$("rgrid");g.innerHTML="";var ev=(RK.data&&RK.data.events)||{};
-  var keys=Object.keys(ev).filter(function(k){return /^(bit|dec)[abc]?-\d$/.test(k)}).sort(function(a,b){return ev[b].roomCount-ev[a].roomCount||(a<b?-1:1)});
-  if(!keys.length){g.appendChild(el("p","empty","이번 주에 들어온 진법세계 파파고 기록이 아직 없어요."));return}
+  var keys=Object.keys(ev).filter(function(k){return ev[k].roomCount>0&&/^(bit|dec)[a-i]?-\d$|^maze-\d$/.test(k)}).sort(function(a,b){return ev[b].roomCount-ev[a].roomCount||(a<b?-1:1)});
+  if(!keys.length){g.appendChild(el("p","empty",rankWhen()+"에는 아직 기록이 없어요."));return}
   keys.forEach(function(k){
-    var d=ev[k],mm=/^(bit|dec)([abc]?)-(\d)$/.exec(k),box=el("div","rpanel"),h=el("h3","",EVN[mm[1]]+" · "+mm[3]+(mm[2]?"칸 · "+LIMN[mm[2]]:"자리 (예전 방식)"));
+    var d=ev[k],mm=/^(bit|dec)([a-i]?)-(\d)$/.exec(k),box=el("div","rpanel");
+    var h=el("h3","",mm?"🔢 파파고 · "+EVN[mm[1]]+" · "+mm[3]+(mm[2]?"칸 · "+LIMN[mm[2]]:"자리 (예전 방식)"):"🤖 로봇 미로 · "+k.split("-")[1]+"×"+k.split("-")[1]);
     h.appendChild(el("small","",d.roomCount+"명 · "+d.tries+"판"));box.appendChild(h);
-    box.appendChild(el("h4","","이번 시간 랭킹"));
+    box.appendChild(el("h4","","이번 시간 랭킹 · "+rankWhen()));
     if(d.room.length)box.appendChild(rankList(d.room,"",d.week[0],k));else box.appendChild(el("p","count","이 시간에는 아직 기록이 없어요."));
     box.appendChild(el("h4","","🌏 이번 주 세계 신기록 (월~일, 모든 반)"));
-    box.appendChild(rankList(d.week.slice(0,3),"week",null,k));
+    box.appendChild(rankList(d.week.slice(0,10),"week",null,k));
     g.appendChild(box);
   });
 }
 function loadRanks(){
   if(RK.busy)return;RK.busy=true;
-  fetch(URL_+"?view=board&g=7"+(RK.slot===null?"":"&slot="+RK.slot)+"&_="+Date.now(),{redirect:"follow"})
-    .then(function(r){return r.json()})
-    .then(function(j){
+  var q="&_="+Date.now()+(RK.slot===null?"":"&slot="+RK.slot);
+  function one(g){return fetch(URL_+"?view=board&g="+g+q,{redirect:"follow"}).then(function(r){return r.json()}).catch(function(){return {}})}
+  Promise.all([one(7),one(9)])
+    .then(function(js){
       RK.busy=false;
-      if(!j.ok||!j.board){$("rgrid").innerHTML="";$("rgrid").appendChild(el("p","empty","랭킹을 보려면 구글 Apps Script에 최신 server/Code.gs를 붙여 넣고 다시 배포해 주세요."));return}
-      RK.data=j;drawRanks();
+      var ok=js.filter(function(j){return j&&j.ok&&j.board});
+      if(!ok.length){$("rgrid").innerHTML="";$("rgrid").appendChild(el("p","empty","랭킹을 보려면 구글 Apps Script에 최신 server/Code.gs를 붙여 넣고 다시 배포해 주세요."));return}
+      var evs={};ok.forEach(function(j){for(var k in j.events)evs[k]=j.events[k]});
+      RK.data={events:evs};drawRanks();
     })
     .catch(function(){RK.busy=false});
 }
@@ -234,7 +294,7 @@ function load(first){
         if(first){$("err").textContent=j.error==="pin"?"선생님 코드가 달라요.":"불러오지 못했어요.";return}
         status("불러오지 못했어요",true);return;
       }
-      if(first){$("login").hidden=true;$("board").hidden=false;if(window.CLASSCODE.enabled){$("codes").hidden=false;drawCodes();setInterval(drawCodes,30000);}$("ranks").hidden=false;drawRankFilters();loadRanks();setInterval(function(){if(!document.hidden)loadRanks()},10000);timer=setInterval(function(){if(!document.hidden)load(false)},10000)}
+      if(first){$("login").hidden=true;$("board").hidden=false;if(window.CLASSCODE.enabled){$("codes").hidden=false;drawCodes();setInterval(drawCodes,30000);}$("locks").hidden=false;drawLocks();loadLocks();setInterval(function(){if(!document.hidden)loadLocks()},15000);$("ranks").hidden=false;drawRankFilters();loadRanks();setInterval(function(){if(!document.hidden)loadRanks()},10000);timer=setInterval(function(){if(!document.hidden)load(false)},10000)}
       j.rows.forEach(function(r){if(!r.period)r.period=99});rows=rows.concat(j.rows);since=Math.max(since,j.last);
       var d=new Date();status("연결됨 · "+d.getHours()+":"+("0"+d.getMinutes()).slice(-2)+":"+("0"+d.getSeconds()).slice(-2)+" 갱신 · 10초마다 새로 고쳐요");
       if(first||j.rows.length)draw();

@@ -173,7 +173,7 @@ p{margin:0}
 @media (prefers-reduced-motion:reduce){.shake .face{animation:none}.bars .bar i{transition:none}}
 
 /* 단계 고르기 */
-.stages{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.stages{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 .stg{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 10px;border-radius:16px;border:3px solid var(--line);background:var(--bg);text-align:center}
 .stg:hover:not(:disabled){border-color:var(--c)}
 .stg:disabled{opacity:.55;cursor:default}
@@ -215,6 +215,14 @@ p{margin:0}
 .robot[data-lv="4"]{--scr:#16070a;--fs:#ff3b3b}
 .robot[data-lv="4"] svg{filter:drop-shadow(0 0 7px rgba(239,68,68,.6))}
 .robot[data-lv="4"] .fang{fill:#fff}
+.robot[data-lv="5"] .b4{display:block;color:var(--fs,#0f172a)}
+.robot[data-lv="5"] .hn3,.robot[data-lv="5"] .hn4{display:block}
+.robot[data-lv="5"] .fang{display:block;fill:#fff;color:var(--fs,#0f172a)}
+.robot[data-lv="5"] .ant{display:none}
+.robot[data-lv="5"]{--scr:#0b0212;--fs:#e879f9}
+.robot[data-lv="5"] svg{filter:drop-shadow(0 0 10px rgba(217,70,239,.85)) drop-shadow(0 0 18px rgba(124,58,237,.6));animation:omega 1.6s ease-in-out infinite}
+@keyframes omega{50%{filter:drop-shadow(0 0 16px rgba(244,63,94,.95)) drop-shadow(0 0 26px rgba(124,58,237,.8))}}
+@media (prefers-reduced-motion:reduce){.robot[data-lv="5"] svg{animation:none}}
 .robot[data-m="lose"] .brow,.robot[data-m="lose"] .fang{display:none!important}
 @keyframes bob{50%{transform:translateY(-4px)}}
 @keyframes hop{40%{transform:translateY(-14px) scale(1.06)}}
@@ -256,8 +264,9 @@ p{margin:0}
   <section class="screen" id="s-intro">
     <div class="hero" aria-hidden="true">✊✌️🖐️</div>
     <h2>몇 번부터 인공지능이 이기기 시작할까?</h2>
-    <p class="dim">AI는 네가 낸 손을 기억해요. 기억이 쌓일수록 너의 버릇을 찾아내서 다음 손을 예측해요. 로봇 4단계를 차례로 클리어해 보세요!</p>
+    <p class="dim">AI는 네가 낸 손을 기억해요. 기억이 쌓일수록 너의 버릇을 찾아내서 다음 손을 예측해요. 1단계부터 시작해서 로봇을 하나씩 이기며 5단계까지 올라가 보세요!</p>
     <div class="stages" id="stages"></div>
+    <button class="btn main big" id="go">1단계부터 시작 ▶</button>
   </section>
 
   <!-- 대결 -->
@@ -295,7 +304,7 @@ p{margin:0}
         </div>
       </div>
     </div>
-    <div class="row"><button class="btn" id="reset">단계 선택으로</button></div>
+    <div class="row"><button class="btn" id="reset">처음으로</button></div>
 
     <p class="tip" id="tip" hidden></p>
 
@@ -322,7 +331,7 @@ p{margin:0}
     <dl class="stats" id="ov-stats"></dl>
     <ul class="facts" id="ov-facts"></ul>
     <div class="quiz" id="ov-quiz" hidden>
-      <p class="qt">💡 개념 퀴즈 · 맞혀야 다음 단계로 갈 수 있어요</p>
+      <p class="qt" id="qt">💡 개념 퀴즈 · 맞혀야 다음 단계로 갈 수 있어요</p>
       <p class="qs" id="qs"></p>
       <div class="row" id="qc"></div>
       <p class="qm" id="qm" aria-live="polite"></p>
@@ -330,7 +339,7 @@ p{margin:0}
     <div class="row">
       <button class="btn main big" id="ov-next" hidden>다음 단계 ▶</button>
       <button class="btn big" id="ov-retry">다시 도전</button>
-      <button class="btn big" id="ov-menu">단계 선택</button>
+      <button class="btn big" id="ov-menu">처음부터</button>
     </div>
   </div>
 </div>
@@ -350,9 +359,12 @@ var MODELS=[
   {id:"freq",  min:3, ctx:function(){return "all"}},
   {id:"after1",min:4, ctx:function(){return H.length?String(H[H.length-1].me):null}},
   {id:"after2",min:6, ctx:function(){return H.length>1?H[H.length-2].me+","+H[H.length-1].me:null}},
-  {id:"result",min:5, ctx:function(){var l=H[H.length-1];return l?l.me+"|"+l.r:null}}
+  {id:"result",min:5, ctx:function(){var l=H[H.length-1];return l?l.me+"|"+l.r:null}},
+  {id:"after3",min:8, ctx:function(){var n=H.length;return n>2?H[n-3].me+","+H[n-2].me+","+H[n-1].me:null}},
+  {id:"ai1",  min:5, ctx:function(){return H.length?"a"+H[H.length-1].ai:null}}   // 내가 AI의 직전 손을 보고 반응하는 버릇
 ];
-var TABLE={},SCORE={freq:0,after1:0,after2:0,result:0};
+function newScore(){return {freq:0,after1:0,after2:0,result:0,after3:0,ai1:0}}
+var TABLE={},SCORE=newScore();
 function counts(model,key){var t=TABLE[model]||(TABLE[model]={});return t[key]||(t[key]=[0,0,0])}
 function dist(c){var s=c[0]+c[1]+c[2]+3;return [(c[0]+1)/s,(c[1]+1)/s,(c[2]+1)/s]}
 function argmax(p){var k=0;for(var i=1;i<3;i++)if(p[i]>p[k])k=i;return k}
@@ -373,6 +385,15 @@ function choose(){
   }
   if(!best)return {preds:preds,model:null,guess:null,p:null,ai:rnd3()};   // 처음 몇 판은 아무렇게나
   var P=preds[best.id],g=argmax(P.p);
+  if(STAGES[S.stage-1].vote){   // 5단계: 한 가지만 고르지 않고, 잘 맞힌 방법일수록 큰 표를 줘서 모두 합친다
+    var comb=[0,0,0],tw=0;
+    Object.keys(preds).forEach(function(id){
+      if(allowed.indexOf(id)<0)return;
+      var w=Math.pow(SCORE[id]+.3,2)*Math.min(1,preds[id].n/4);tw+=w;
+      for(var i=0;i<3;i++)comb[i]+=w*preds[id].p[i];
+    });
+    if(tw>0){comb=comb.map(function(v){return v/tw});P={key:"vote",p:comb};g=argmax(comb);best={id:"vote"}}
+  }
   var cf=STAGES[S.stage-1].follow;
   if(Math.random()>cf)return {preds:preds,model:null,guess:null,p:null,ai:rnd3(),slip:true};   // 가끔 헷갈려서 아무거나 낸다
   return {preds:preds,model:best.id,guess:g,p:P.p,key:P.key,ai:beat(g)};
@@ -384,12 +405,16 @@ function learn(me,plan){
 }
 
 /* ---------- 단계 ---------- */
-var ALL=["freq","after1","after2","result"];
+var ALL=["freq","after1","after2","result"],ALL6=ALL.concat(["after3","ai1"]);
 var STAGES=[
   {n:1,name:"비트",tag:"무작위 로봇",desc:"아무 생각 없이 손을 내요.",rounds:10,models:[],follow:1,c:"#16a34a",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"학습",text:"내가 낸 손 기록을 보고 내 버릇을 배워서, 판이 늘수록 AI가 이기기 시작해요.",why:"데이터를 보고 배우는 것을 학습이라고 해요."}},
   {n:2,name:"니블",tag:"초보 학습 로봇",desc:"자주 낸 손과 직전 손 다음을 기억해요. 가끔 헷갈려요.",rounds:10,models:["freq","after1"],follow:.75,c:"#ca8a04",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"추론",text:"내가 바위 다음에 보를 자주 냈다는 걸 근거로 이번 손을 짐작하고, 그 손을 이기는 손을 내요.",why:"아는 것을 근거로 다음을 짐작하는 것을 추론이라고 해요."}},
-  {n:3,name:"바이트",tag:"중급 학습 로봇",desc:"이기고 진 다음의 버릇까지 읽어요. 가끔만 헷갈려요.",rounds:12,models:["freq","after1","result"],follow:.9,c:"#ea580c",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"생성",text:"AI가 이번에 낼 손을 스스로 정해서 새로 만들어 내요.",why:"새로운 결과를 만들어 내는 것을 생성이라고 해요."}},
-  {n:4,name:"알파",tag:"학습 로봇",desc:"여러 버릇을 모두 배우고, 잘 맞히는 방법을 골라요.",rounds:15,models:ALL,follow:1,c:"#b91c1c",goal:"AI보다 더 많이 이기기",ok:function(m,a){return m>a}}
+  {n:3,name:"바이트",tag:"중급 학습 로봇",desc:"이기고 진 다음의 버릇까지 읽어요. 가끔만 헷갈려요.",rounds:15,models:["freq","after1","result"],follow:.8,c:"#ea580c",goal:"AI보다 같거나 많이 이기기",ok:function(m,a){return m>=a},q:{ans:"생성",text:"AI가 이번에 낼 손을 스스로 정해서 새로 만들어 내요.",why:"새로운 결과를 만들어 내는 것을 생성이라고 해요."}},
+  {n:4,name:"알파",tag:"학습 로봇",desc:"여러 버릇을 모두 배우고, 잘 맞히는 방법을 골라요.",rounds:15,models:ALL,follow:1,c:"#b91c1c",goal:"AI보다 더 많이 이기기",ok:function(m,a){return m>a},q:[
+    {opts:["적을수록","쌓일수록"],ans:"쌓일수록",text:"데이터가 {} 예측이 정확해져요. 이것이 기계학습의 기본 원리예요.",why:"데이터가 쌓일수록 AI의 예측이 정확해져요."},
+    {opts:["같으면","다르면"],ans:"다르면",text:"사람이 패턴을 바꾸면 AI가 틀려요. 학습한 데이터와 실제가 {} AI도 틀릴 수 있어요.",why:"학습한 데이터와 실제가 다르면 AI도 틀릴 수 있다는 한계예요."}
+  ]},
+  {n:5,name:"오메가",tag:"초고수 학습 로봇",desc:"모든 버릇을 합쳐서 읽어요. 내가 AI의 손을 보고 바꾸는 버릇까지 알아내요. 거의 실수하지 않아요.",rounds:20,models:ALL6,follow:1,vote:true,c:"#5b21b6",goal:"AI보다 더 많이 이기기",ok:function(m,a){return m>a}}
 ];
 var KEY="mig|g6|cleared";
 function cleared(){try{return +localStorage.getItem(KEY)||0}catch(e){return 0}}
@@ -492,6 +517,7 @@ function drawThink(plan,me){
 }
 function reason(plan){
   var g="<b>"+NAME[plan.guess]+"</b>";
+  if(plan.model==="vote")return "📒 <b class=\"aha\">&quot;이제 알겠다...&quot;</b> 너의 모든 버릇을 합쳐 보니, 너는 이번에 "+g+"를 낼 거야!";
   if(plan.model==="freq")return "📒 <b class=\"aha\">&quot;이제 알겠다...&quot;</b> 너는 "+g+"를 가장 많이 내는구나?";
   if(plan.model==="after1")return "📒 <b class=\"aha\">&quot;이제 알겠다...&quot;</b> 너는 <b>"+NAME[+plan.key]+"</b>를 낸 다음에 "+g+"를 자주 내는구나?";
   if(plan.model==="after2"){var k=plan.key.split(",");return "📒 <b class=\"aha\">&quot;이제 알겠다...&quot;</b> 너는 <b>"+NAME[+k[0]]+" → "+NAME[+k[1]]+"</b> 다음에 "+g+"를 자주 내는구나?"}
@@ -542,7 +568,7 @@ function drawTip(){
 }
 function startStage(n,keep){
   var cfg=STAGES[n-1];
-  if(!keep){H=[];TABLE={};SCORE={freq:0,after1:0,after2:0,result:0};S.aiWins=[];S.randUsed=0}   // 처음 도전하면 AI는 기억을 지운다
+  if(!keep){H=[];TABLE={};SCORE=newScore();S.aiWins=[];S.randUsed=0}   // 처음 도전하면 AI는 기억을 지운다
   S={stage:n,round:0,me:0,ai:0,draw:0,busy:false,randUsed:S.randUsed,aiWins:S.aiWins,firstAi:0,rnd:[0,0],man:[0,0],dots:[]};
   var btns=document.querySelectorAll(".pick,#rand");for(var i=0;i<btns.length;i++)btns[i].disabled=false;
   $("overlay").hidden=true;
@@ -565,7 +591,7 @@ function endStage(){
   if(ok&&!cfg.q)saveCleared(S.stage);   // 퀴즈가 있는 단계는 퀴즈를 맞혀야 클리어로 친다
   robotIn($("ov-robot"),cfg.c,ok?"lose":"win",cfg.n);   // 로봇이 졌으면 놀란 표정, 이겼으면 웃는 표정
   $("ov-title").textContent=last?"🏆 모든 단계 클리어!":ok?"🎉 "+S.stage+"단계 클리어!":"아쉬워요! 다시 도전해 볼까요?";
-  $("ov-sub").textContent=ok?(last?"최고의 로봇 알파까지 이겼어요!":cfg.name+"를 이겼어요. 다음 로봇은 더 똑똑해요."):cfg.name+"가 이겼어요. 목표는 '"+cfg.goal+"'였어요.";
+  $("ov-sub").textContent=ok?(last?"최고의 로봇 "+cfg.name+"까지 이겼어요!":cfg.name+"를 이겼어요. 다음 로봇은 더 똑똑해요."):cfg.name+"가 이겼어요. 목표는 '"+cfg.goal+"'였어요.";
   var st=$("ov-stats");st.innerHTML="";
   [["내가 이김",S.me],["AI가 이김",S.ai],["비김",S.draw]].forEach(function(x){var d=el("div"),dt=el("dt","",x[0]),dd=el("dd","",x[1]);d.appendChild(dt);d.appendChild(dd);st.appendChild(d)});
   var f=$("ov-facts");f.innerHTML="";
@@ -578,34 +604,44 @@ function endStage(){
   $("overlay").hidden=false;(ok&&S.stage<STAGES.length?$("ov-next"):$("ov-retry")).focus();
 }
 function showQuiz(cfg){
-  var q=cfg.q,box=$("ov-quiz"),qs=$("qs"),qc=$("qc"),qm=$("qm");
-  function sentence(word){qs.innerHTML="";var u=el("u","",word||"?");qs.appendChild(document.createTextNode("("));qs.appendChild(u);qs.appendChild(document.createTextNode("): "+q.text))}
-  sentence();qc.innerHTML="";qm.textContent="";qm.style.color="";box.hidden=false;
-  ["학습","추론","생성"].sort(function(){return Math.random()-.5}).forEach(function(w){
-    var b=el("button","qb",w);
-    b.onclick=function(){
-      if(w===q.ans){
-        b.classList.add("yes");[].forEach.call(qc.children,function(x){x.disabled=true});
-        sentence(w);qm.style.color="var(--ok)";qm.textContent="⭕ 정답! "+q.why;
-        saveCleared(cfg.n);
-        if(cfg.n<STAGES.length){$("ov-next").hidden=false;$("ov-next").focus()}
-      }else{
-        b.classList.add("no");b.disabled=true;qm.style.color="var(--ai)";qm.textContent="❌ 아쉬워요! 문장을 다시 읽고 골라 보세요.";
-      }
-    };
-    qc.appendChild(b);
-  });
+  var list=cfg.q instanceof Array?cfg.q:[cfg.q],idx=0,box=$("ov-quiz"),qs=$("qs"),qc=$("qc"),qm=$("qm"),last=cfg.n===STAGES.length;
+  $("qt").textContent="💡 개념 퀴즈"+(list.length>1?" ("+1+"/"+list.length+")":"")+" · "+(last?"모두 맞혀야 클리어돼요":"맞혀야 다음 단계로 갈 수 있어요");
+  function sentence(q,word){
+    qs.innerHTML="";var u=el("u","",word||"?");
+    if(q.text.indexOf("{}")>=0){var parts=q.text.split("{}");qs.appendChild(document.createTextNode(parts[0]));qs.appendChild(u);qs.appendChild(document.createTextNode(parts[1]))}
+    else{qs.appendChild(document.createTextNode("("));qs.appendChild(u);qs.appendChild(document.createTextNode("): "+q.text))}
+  }
+  function ask(){
+    var q=list[idx];
+    if(list.length>1)$("qt").textContent="💡 개념 퀴즈 ("+(idx+1)+"/"+list.length+") · "+(last?"모두 맞혀야 클리어돼요":"맞혀야 다음 단계로 갈 수 있어요");
+    sentence(q);qc.innerHTML="";qm.textContent="";qm.style.color="";box.hidden=false;
+    (q.opts||["학습","추론","생성"]).slice().sort(function(){return Math.random()-.5}).forEach(function(w){
+      var b=el("button","qb",w);
+      b.onclick=function(){
+        if(w===q.ans){
+          b.classList.add("yes");[].forEach.call(qc.children,function(x){x.disabled=true});
+          sentence(q,w);qm.style.color="var(--ok)";qm.textContent="⭕ 정답! "+q.why;
+          if(idx<list.length-1){idx++;setTimeout(ask,1600);return}
+          saveCleared(cfg.n);
+          if(last)qm.textContent+=" 🏆 퀴즈까지 모두 클리어!";
+          if(cfg.n<STAGES.length){$("ov-next").hidden=false;$("ov-next").focus()}
+        }else{
+          b.classList.add("no");b.disabled=true;qm.style.color="var(--ai)";qm.textContent="❌ 아쉬워요! 문장을 다시 읽고 골라 보세요.";
+        }
+      };
+      qc.appendChild(b);
+    });
+  }
+  ask();
 }
 function drawStages(){
-  var box=$("stages"),c=cleared();box.innerHTML="";
+  var box=$("stages");box.innerHTML="";
   STAGES.forEach(function(g){
-    var locked=g.n>c+1,b=document.createElement("button");b.className="stg";b.style.setProperty("--c",g.c);b.disabled=locked;
-    var rb=el("div");robotIn(rb,g.c,locked?"draw":"idle",g.n);rb.className="robot";
+    var b=document.createElement("div");b.className="stg";b.style.setProperty("--c",g.c);
+    var rb=el("div");robotIn(rb,g.c,"idle",g.n);rb.className="robot";
     var t=el("div");
     t.appendChild(el("em","",g.n+"단계"));t.appendChild(el("b","",g.name));t.appendChild(el("small","",g.tag+" · "+g.desc));
-    t.appendChild(el("span","st",locked?"🔒 앞 단계를 먼저 클리어하세요":g.n<=c?"✅ 클리어":"도전!"));
     b.appendChild(rb);b.appendChild(t);
-    b.onclick=function(){startStage(g.n,false)};
     box.appendChild(b);
   });
 }
@@ -615,6 +651,7 @@ $("rand").onclick=function(){play(rnd3(),true)};
 $("reset").onclick=function(){clearTimeout(S.waitT);drawStages();show("s-intro")};
 $("ov-retry").onclick=function(){startStage(S.stage,true)};
 $("ov-next").onclick=function(){startStage(S.stage+1,true)};
+$("go").onclick=function(){startStage(1,false)};
 $("ov-menu").onclick=function(){$("overlay").hidden=true;drawStages();show("s-intro")};
 document.addEventListener("keydown",function(e){
   if($("s-play").hidden||!$("overlay").hidden||e.repeat)return;
@@ -624,5 +661,6 @@ drawStages();
 })();
 </script>
 <script>window.CLASSCODE.mountGate(6);</script>
+<script src="../../lock.js" data-game="6"></script>
 </body>
 </html>
